@@ -77,10 +77,13 @@ export class Me {
 		this.pubkey = publicKey(secret);
 	}
 
+	// Each thing said is at least a second later than the one before: of two at the same
+	// time nobody could tell which one holds.
 	async sign(draft) {
 		this.begin();
-		if (!this.saved.extension) return signEvent(draft, this.saved.secret);
-		const event = await globalThis.nostr.signEvent({ created_at: Math.floor(Date.now() / 1000), tags: [], content: '', ...draft });
+		const created_at = (this.last = Math.max(Math.floor(Date.now() / 1000), (this.last || 0) + 1));
+		if (!this.saved.extension) return signEvent({ ...draft, created_at }, this.saved.secret);
+		const event = await globalThis.nostr.signEvent({ tags: [], content: '', ...draft, created_at });
 		if (event.pubkey !== this.pubkey || (await idOf(event)) !== event.id) throw new Error('signed by another key');
 		return event;
 	}
