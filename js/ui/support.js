@@ -35,7 +35,8 @@ export function openSupport(page) {
 	const donate = (label) => h('a', { class: 'btn primary', href: SUPPORT.page, target: '_blank', rel: 'noopener' }, icon('heart'), label);
 	const box = modal([
 		card(page, me.pubkey, { gave: true, name, size: 84 }),
-		h('ul', { class: 'gifts' }, h('li', {}, 'your name is yours alone'), h('li', {}, 'the Seeker’s eye by your name'), h('li', {}, 'a ring of light around your picture'), h('li', {}, 'a background that moves'), h('li', {}, 'a place among the ', link(page, { supporters: true }, { onclick: undefined, class: 'to-list' }, 'supporters'))),
+		h('h3', { class: 'perks' }, 'supporter perks:'),
+		h('ul', { class: 'gifts' }, h('li', {}, 'your name becomes exclusive'), h('li', {}, 'the Seeker’s eye by your name'), h('li', {}, 'a ring of light around your picture'), h('li', {}, 'animated background'), h('li', {}, 'a place among the ', link(page, { supporters: true }, { onclick: undefined, class: 'to-list' }, 'supporters')), h('li', {}, 'future surprise freebies')),
 		...(gave || !net.takesClaims
 			? [h('p', {}, gave ? 'All of it is yours for good. Thank you.' : ''), h('div', { class: 'actions left' }, donate(gave ? 'donate again' : 'donate on itch.io'))]
 			: [
@@ -45,7 +46,7 @@ export function openSupport(page) {
 						h('li', {}, h('p', {}, 'Paste it here.'), h('form', { class: 'row', onsubmit: (e) => (e.preventDefault(), claim()) }, input, go), note),
 					),
 				]),
-		h('p', { class: 'small' }, 'Everything here is free and open. This keeps it going.'),
+		h('p', { class: 'small' }, 'Everything here is free and open. Your support keeps it going.'),
 	]);
 	box.box.classList.add('wide');
 	box.box.querySelector('.to-list').addEventListener('click', () => box.close());

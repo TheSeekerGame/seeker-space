@@ -3,7 +3,7 @@
 import { h, svg, iconEl } from '../studio.js';
 import { readSong, describe } from '../studio.js';
 import { art } from '../art.js';
-import { EDITORS } from '../config.js';
+import { EDITORS, FOLLOW } from '../config.js';
 import { clean, NAME_LENGTH } from '../songs.js';
 
 const line = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -24,6 +24,8 @@ const ICONS = {
 export const icon = (name) => (ICONS[name] ? svg(ICONS[name]) : iconEl(name));
 
 export const button = (name, label, onclick, more = {}) => h('button', { class: 'btn', ...more, onclick }, name ? icon(name) : null, label);
+
+export const followUs = (more = '') => h('a', { class: `btn follow ${more}`, href: FOLLOW, target: '_blank', rel: 'noopener', title: '@TheSeekerGame on X' }, icon('roll'), 'follow us');
 
 // A link within the page, which goes there without loading it again.
 export function link(page, to, attrs, ...children) {

@@ -20,7 +20,7 @@ There is no server and no account.
 - **Pictures** come from [SEEKER ART](https://github.com/TheSeekerGame/seeker-art) in the same way. A cover, a profile picture, and a background are a few characters each, and your device draws them, so nothing is uploaded.
 - **The chat** is on the relays only and is not kept here. Links stay out of it, except to songs. Editors can hide a message or a person, or close the chat; anyone can mute anyone for themselves.
 - **Picks** are a list signed by the editors in [js/config.js](js/config.js). They cannot be bought.
-- **Supporters** are those who [donated](https://c12hz.itch.io/donation) and pasted their download link. They have the Seeker's eye by their name, the name for themselves, a ring around their picture, and a background that moves. No song and no tool is locked behind it. The link is encrypted in the browser, so that only the workflow can read it, and checked with itch.io.
+- **Supporters** are those who [donated](https://c12hz.itch.io/donation) and pasted their download link. They have the Seeker's eye by their name, the name for themselves, a ring around their picture, and an animated background. No song and no tool is locked behind it. The link is encrypted in the browser, so that only the workflow can read it, and checked with itch.io.
 
 ### The song event
 

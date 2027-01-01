@@ -7,7 +7,7 @@ import { encodeKey, decodeKey } from '../nostr/bech32.js';
 import { Lock } from '../lock.js';
 import { Me } from '../me.js';
 import { Network } from '../network.js';
-import { icon, button, link, person, face, known, cover, ownCover, compOf, Tile } from './parts.js';
+import { icon, button, followUs, link, person, face, known, cover, ownCover, compOf, Tile } from './parts.js';
 import { Home } from './home.js';
 import { SongView } from './song.js';
 import { PersonView } from './person.js';
@@ -44,9 +44,10 @@ export class Page {
 		this.net.onAnswer = (yes) => toast(yes ? 'confirmed — thank you' : 'itch.io does not know that link — try it again');
 		this.bar = h('footer', { class: 'bar', hidden: true });
 		root.replaceChildren(
-			h('header', { class: 'top' }, link(this, {}, { class: 'brand' }, TITLE), this.support, h('a', { class: 'btn primary', href: STUDIO }, icon('roll'), h('b', {}, 'make', h('span', {}, ' a song'))), this.stream.door, you),
+			h('header', { class: 'top' }, link(this, {}, { class: 'brand' }, TITLE), followUs(), this.support, h('a', { class: 'btn primary', href: STUDIO }, icon('roll'), h('b', {}, 'make', h('span', {}, ' a song'))), this.stream.door, you),
 			this.main,
-			h('nav', { class: 'foot' }, this.reports, link(this, { supporters: true }, {}, 'supporters'), h('button', { type: 'button', onclick: openRules }, 'rules'), h('a', { href: STUDIO }, 'seeker audio'), h('a', { href: '../seeker-art/' }, 'seeker art'), h('a', { href: 'https://github.com/TheSeekerGame/seeker-space', rel: 'noopener' }, 'open source'), h('a', { href: 'https://x.com/TheSeekerGame', rel: 'noopener' }, 'the seeker')),
+			followUs('last'),
+			h('nav', { class: 'foot' }, this.reports, link(this, { supporters: true }, {}, 'supporters'), h('button', { type: 'button', onclick: openRules }, 'rules'), h('a', { href: STUDIO }, 'seeker audio'), h('a', { href: '../seeker-art/' }, 'seeker art'), h('a', { href: 'https://github.com/TheSeekerGame/seeker-space', rel: 'noopener' }, 'open source')),
 			this.bar,
 		);
 		root.after(this.stream.el);

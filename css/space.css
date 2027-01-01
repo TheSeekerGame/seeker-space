@@ -291,6 +291,49 @@ p a {
 	color: var(--text);
 }
 
+/* Follow us: on top where there is room, and under everything where there is not. */
+.follow svg.eye {
+	width: 24px;
+	height: 14px;
+	color: var(--white);
+}
+
+.btn.follow.last {
+	display: none;
+}
+
+@media (max-width: 760px) {
+	.top .follow {
+		display: none;
+	}
+
+	.btn.follow.last {
+		display: flex;
+		width: min(100%, 360px);
+		height: 50px;
+		margin: 44px auto 0;
+		border-color: var(--text-2);
+		color: var(--text);
+		font-size: 14px;
+	}
+
+	.follow.last svg.eye {
+		width: 30px;
+		height: 18px;
+	}
+
+	.follow.last + .foot {
+		padding-top: 30px;
+	}
+}
+
+.modal .after {
+	display: flex;
+	margin-top: 16px;
+	padding-top: 16px;
+	border-top: 1px solid var(--line);
+}
+
 /* Something that should be done once, and soon: saving the key. */
 .btn.urgent {
 	border-color: var(--text);
@@ -1383,10 +1426,17 @@ p a {
 	gap: 6px;
 }
 
+.perks {
+	margin: 22px 0 10px;
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--text);
+}
+
 .gifts {
 	display: grid;
 	gap: 7px;
-	margin: 20px 0 18px;
+	margin: 0 0 18px;
 	padding: 0;
 	list-style: none;
 	color: var(--text-2);

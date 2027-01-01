@@ -2,6 +2,7 @@
 
 import { h, modal, toast, iconEl } from '../studio.js';
 import { HIDDEN } from '../songs.js';
+import { FOLLOW } from '../config.js';
 import { button, link, person, ago, many } from './parts.js';
 
 const NO_ANSWER = 'no answer from the network — try again';
@@ -17,7 +18,7 @@ export function openRules() {
 			h('li', {}, 'Others may remix what you publish, naming you.'),
 			h('li', {}, 'What you publish is public. Copies may stay after you remove it.'),
 		),
-		h('p', {}, 'What breaks the rules gets hidden. If you see it, press report, or write to ', h('a', { class: 'out', href: 'https://x.com/TheSeekerGame', target: '_blank', rel: 'noopener' }, '@TheSeekerGame'), '.'),
+		h('p', {}, 'What breaks the rules gets hidden. If you see it, press report, or write to ', h('a', { class: 'out', href: FOLLOW, target: '_blank', rel: 'noopener' }, '@TheSeekerGame'), '.'),
 	]);
 }
 

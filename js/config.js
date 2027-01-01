@@ -29,6 +29,9 @@ export const RESERVED = ['SEEKER', 'THE SEEKER', 'THE SEEKER GAME', 'SEEKER SPAC
 // Names handed to whom they belong to, whoever took them first: { 'name': public key as 64 letters }.
 export const GIVEN = {};
 
+// Where we are to be followed.
+export const FOLLOW = 'https://x.com/TheSeekerGame';
+
 // The donation on itch.io. Whoever gave something gets the eye by their name, and the name for themselves.
 export const SUPPORT = { page: 'https://c12hz.itch.io/donation', game: 4576323 };
 
