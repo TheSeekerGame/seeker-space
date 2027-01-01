@@ -141,6 +141,7 @@ export class Page {
 		try {
 			comp = await compOf(song);
 		} catch {
+			this.lock.drop();
 			toast('this song cannot be played here');
 			return this.unreadable(song);
 		}
@@ -150,6 +151,7 @@ export class Page {
 			await this.player.play(comp);
 		} catch (error) {
 			console.warn('play', error);
+			this.lock.drop();
 			return toast('no sound here — reload to try again');
 		}
 		this.lookAhead();

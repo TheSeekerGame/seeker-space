@@ -47,7 +47,15 @@ export class Lock {
 	begin() {
 		if (!this.session) return;
 		if (!this.element) this.make();
+		// Until the player has heard of it.
+		this.asked = true;
 		this.element.play().catch(() => {});
+	}
+
+	// It came to nothing.
+	drop() {
+		this.asked = false;
+		if (!this.player.playing) this.element?.pause();
 	}
 
 	make() {
@@ -72,7 +80,8 @@ export class Lock {
 	update(song, more) {
 		if (!this.element || !song) return;
 		const { player, session, element } = this;
-		const on = player.playing || player.waiting;
+		if (player.playing || player.waiting) this.asked = false;
+		const on = player.playing || player.waiting || this.asked;
 		if (on !== !element.paused) on ? element.play().catch(() => {}) : element.pause();
 		session.playbackState = on ? 'playing' : 'paused';
 		const said = JSON.stringify([song.key, song.title, song.name]);
