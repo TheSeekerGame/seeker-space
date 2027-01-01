@@ -79,7 +79,7 @@ export function picture(code, otherwise, width, height = width, className = '') 
 		if (!kit) return;
 		if (width < LARGE) await Promise.allSettled(large);
 		const look = (code && kit.readArt(code)) || (await otherwise(kit));
-		if (look) await kit.drawArt(canvas, look, { width, height, dpr: sharp() });
+		if (look) await kit.drawArt(canvas, look, { width, height, dpr: sharp(), first: !!canvas.closest('.modal') });
 		canvas.classList.add('drawn');
 	};
 	canvas.across = width;
