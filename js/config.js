@@ -4,6 +4,9 @@ const host = globalThis.location?.hostname || '';
 const query = new URLSearchParams(globalThis.location?.search || '');
 export const LOCAL = host === 'localhost' || host === '127.0.0.1';
 
+// Where this is online.
+export const HOME = 'https://theseekergame.github.io/seeker-space/';
+
 // Where songs are kept. More of them means a song is harder to lose and slower to ask for.
 export const RELAYS = (LOCAL && query.get('relays')?.split(',')) || ['wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom', 'wss://relay.nostr.net', 'wss://purplerelay.com'];
 

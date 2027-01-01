@@ -12,6 +12,7 @@ There is no server and no account.
 
 - **Songs are [Nostr](https://github.com/nostr-protocol/nips) events**, signed in your browser with a key made the first time you publish, and sent to several public relays. Likes, names, and removals are events too.
 - **The repository keeps a copy.** A [workflow](.github/workflows/site.yml) collects new songs into [data/songs.json](data/songs.json) a few times an hour. The page opens with that, then listens to the relays for anything newer. A song stays even if every relay drops it.
+- **Links show the cover.** The same workflow makes a page for each song, `s/<song>/`, with a picture drawn from its cover and its name ([tools/pages.mjs](tools/pages.mjs)). It only takes whoever opens it to the song.
 - **Sound and videos** come from the studio, through one file made for other pages: [`v2/js/embed.js`](https://github.com/TheSeekerGame/seeker-audio/blob/main/v2/js/embed.js).
 - **Pictures** come from [SEEKER ART](https://github.com/TheSeekerGame/seeker-art) in the same way. A cover, a profile picture, and a background are a few characters each, and your device draws them, so nothing is uploaded.
 - **The chat** is on the relays only and is not kept here. Links stay out of it, except to songs. Editors can hide a message or a person, or close the chat; anyone can mute anyone for themselves.
@@ -49,7 +50,7 @@ npm start
 
 No build step and nothing to install; Node 22 or newer. `npm start` serves the page with a relay of its own, so nothing you try leaves your computer. `npm test` runs the tests.
 
-To run your own copy, change [js/config.js](js/config.js) and turn on GitHub Pages with "GitHub Actions" as the source.
+To run your own copy, change [js/config.js](js/config.js) and turn on GitHub Pages with "GitHub Actions" as the source. The workflow starts itself again every 10 minutes if the repository has an environment called `later` with a wait timer of 10 minutes; disable the workflow to stop it.
 
 ## License
 

@@ -1,0 +1,48 @@
+<!doctype html>
+<!-- A song as a link shows it: its cover and its name. Filled in and photographed by
+     tools/pages.mjs, one song after another. -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>card</title>
+		<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Sans+JP:wght@400;600&family=Noto+Sans+KR:wght@400;600&family=Noto+Sans+SC:wght@400;600&display=block" rel="stylesheet" />
+		<style>
+			body { margin: 0; width: 1200px; height: 630px; overflow: hidden; display: flex; background: #000; color: #ececef; font-family: 'JetBrains Mono', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans SC', monospace; }
+			canvas { width: 630px; height: 630px; flex: none; }
+			div { flex: 1; min-width: 0; box-sizing: border-box; padding: 46px 48px 44px; display: flex; flex-direction: column; }
+			b { display: flex; align-items: center; gap: 18px; font-weight: 600; font-size: 19px; letter-spacing: 0.3em; color: #a9a9b2; }
+			b svg { width: 50px; height: 30px; color: #ececef; }
+			h1 { margin: auto 0 0; font-weight: 600; line-height: 1.14; letter-spacing: -0.01em; overflow-wrap: anywhere; text-wrap: balance; }
+			p { margin: 20px 0 0; font-size: 28px; line-height: 1.3; color: #a9a9b2; overflow-wrap: anywhere; }
+		</style>
+	</head>
+	<body>
+		<canvas width="630" height="630"></canvas>
+		<div><b>SEEKER SPACE</b><h1></h1><p></p></div>
+		<script type="module">
+			import * as kit from '../../seeker-art/js/embed.js';
+			import { canDraw } from '../../seeker-art/js/studio.js';
+			import { EYE } from '../../seeker-art/js/eye.js';
+			import { ownCover } from '../js/ui/parts.js';
+
+			const [canvas, h1, p] = ['canvas', 'h1', 'p'].map((x) => document.querySelector(x));
+			document.querySelector('b').insertAdjacentHTML('afterbegin', EYE);
+			window.show = async ({ payload, art, title, name }) => {
+				h1.textContent = title;
+				p.textContent = name;
+				for (let size = 76; size >= 30; size -= 4) {
+					h1.style.fontSize = `${size}px`;
+					if (h1.offsetHeight <= 360 && h1.scrollWidth <= h1.clientWidth) break;
+				}
+				await document.fonts.ready;
+				const look = (art && kit.readArt(art)) || (await ownCover(kit, { payload }));
+				if (!canDraw()) throw new Error('there is no WebGL here');
+				const drawn = await kit.drawArt(canvas, look, { width: 630, height: 630, dpr: 1, save: false });
+				await document.fonts.ready;
+				await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+				return drawn;
+			};
+			document.title = 'ready';
+		</script>
+	</body>
+</html>

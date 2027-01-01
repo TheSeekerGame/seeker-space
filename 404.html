@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>SEEKER SPACE</title>
+		<meta name="theme-color" content="#000000" />
+		<style>body { background: #000; color: #ececef; font: 14px monospace; display: grid; place-items: center; min-height: 90vh; } a { color: inherit; }</style>
+		<script>
+			// A song whose own page is not made yet (tools/pages.mjs) is opened all the same.
+			var song = /^(.*\/)s\/([a-z0-9]{4,24}-[0-9a-f]{8})\/?$/.exec(location.pathname);
+			if (song) location.replace(song[1] + '?song=' + song[2]);
+		</script>
+	</head>
+	<body><p>nothing here. <a href="/seeker-space/">SEEKER SPACE</a></p></body>
+</html>

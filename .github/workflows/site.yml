@@ -1,11 +1,12 @@
-# Publishes the page, and a few times an hour brings its copy of the songs up to date.
+# Publishes the page, and every 10 minutes brings its copy of the songs up to date.
 name: site
 
 on:
   push:
     branches: [main]
+  # GitHub runs this late, or not at all. It is here to begin again if the job `again` stops.
   schedule:
-    - cron: '4,19,34,49 * * * *'
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -13,13 +14,12 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: site
-
 jobs:
   site:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
+    concurrency:
+      group: site
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -39,17 +39,57 @@ jobs:
         id: keep
         run: |
           git add data
-          if git diff --cached --quiet; then exit 0; fi
-          git -c user.name='seeker-space' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'New songs'
-          git pull -q --rebase
-          git push -q
-          echo 'new=yes' >> "$GITHUB_OUTPUT"
-      - if: github.event_name != 'schedule' || steps.keep.outputs.new
-        run: mkdir site && cp -r index.html favicon.png og.png LICENSE css js data site/
-      - if: github.event_name != 'schedule' || steps.keep.outputs.new
+          if ! git diff --cached --quiet; then
+            git -c user.name='seeker-space' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'New songs'
+            git pull -q --rebase
+            git push -q
+            echo 'go=yes' >> "$GITHUB_OUTPUT"
+          fi
+          # Nothing is put online where nothing changed, unless somebody asked for it.
+          if [ "$BY" != 'github-actions[bot]' ] && [ "$EVENT" != schedule ]; then echo 'go=yes' >> "$GITHUB_OUTPUT"; fi
+        env:
+          BY: ${{ github.actor }}
+          EVENT: ${{ github.event_name }}
+      - if: steps.keep.outputs.go
+        run: |
+          mkdir site && cp -r index.html 404.html favicon.png og.png LICENSE css js data site/
+          git clone -q --depth 1 https://github.com/TheSeekerGame/seeker-audio ../seeker-audio
+          git clone -q --depth 1 https://github.com/TheSeekerGame/seeker-art ../seeker-art
+      - if: steps.keep.outputs.go
+        uses: actions/cache/restore@v6
+        with:
+          path: cards
+          key: cards-${{ github.run_id }}
+          restore-keys: cards-
+      - if: steps.keep.outputs.go
+        run: node tools/pages.mjs site cards
+      - if: steps.keep.outputs.go
+        uses: actions/cache/save@v6
+        with:
+          path: cards
+          key: cards-${{ github.run_id }}-${{ github.run_attempt }}
+      - if: steps.keep.outputs.go
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
-      - if: github.event_name != 'schedule' || steps.keep.outputs.new
+      - if: steps.keep.outputs.go
         id: deploy
         uses: actions/deploy-pages@v5
+
+  # Waits 10 minutes, which is the wait timer of the environment `later` and takes no machine,
+  # and starts all of this again. The newest run is the one that goes on.
+  again:
+    needs: site
+    if: ${{ !cancelled() && github.repository == 'TheSeekerGame/seeker-space' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: later
+    permissions:
+      actions: write
+    steps:
+      - run: |
+          newest=$(gh run list --workflow site.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ "$newest" = "$GITHUB_RUN_ID" ]; then gh workflow run site.yml --ref main; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
