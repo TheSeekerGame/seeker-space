@@ -4,9 +4,10 @@ import { h, Player, toast, iconEl } from '../studio.js';
 import { STUDIO } from '../config.js';
 import { isKey } from '../songs.js';
 import { encodeKey, decodeKey } from '../nostr/bech32.js';
+import { Lock } from '../lock.js';
 import { Me } from '../me.js';
 import { Network } from '../network.js';
-import { icon, button, link, person, face, known, cover, compOf, Tile } from './parts.js';
+import { icon, button, link, person, face, known, cover, ownCover, compOf, Tile } from './parts.js';
 import { Home } from './home.js';
 import { SongView } from './song.js';
 import { PersonView } from './person.js';
@@ -26,6 +27,8 @@ export class Page {
 		this.player = new Player();
 		this.current = null;
 		this.playlist = [];
+		this.lock = new Lock(this.player, { look: ownCover, play: () => this.current && !this.player.playing && this.press(this.current), next: () => this.next(), previous: () => this.next(-1) });
+		this.ticks = 0;
 		this.tiles = new Map();
 		this.main = h('main', {});
 		this.dot = h('i', { class: 'dot', hidden: true });
@@ -104,6 +107,8 @@ export class Page {
 		this.stream.update();
 		this.dot.hidden = !pubkey || !this.songs.newsFor(pubkey).some((n) => n.at > seen);
 		this.updateBar();
+		const song = this.current;
+		this.lock.update(song && { key: song.key, title: song.title, name: this.songs.nameOf(song.pubkey, song), art: song.art, payload: song.payload }, !!this.following);
 	}
 
 	// One tile for each song, for as long as the page is open.
@@ -127,6 +132,8 @@ export class Page {
 	// Plays a song, or stops it if it is the one playing. `playlist` is what comes after it.
 	async press(song, playlist = null) {
 		if (this.current?.key === song.key && (this.player.playing || this.player.waiting)) return this.player.stop();
+		this.lock.begin();
+		if (this.current?.key === song.key && this.player.paused) return this.player.resume();
 		this.playlist = playlist || this.playlist;
 		this.current = song;
 		const starting = this.player.audio.start();
@@ -148,13 +155,19 @@ export class Page {
 		this.lookAhead();
 	}
 
-	get following() {
+	// What comes after this one, or `by` so many from it.
+	from(by) {
+		const { length } = this.playlist;
 		const at = this.playlist.findIndex((s) => s.key === this.current?.key);
-		return this.playlist.length > 1 ? this.playlist[(at + 1) % this.playlist.length] : null;
+		return length > 1 ? this.playlist[(Math.max(at, by > 0 ? -1 : 0) + by + length) % length] : null;
 	}
 
-	next() {
-		const song = this.following;
+	get following() {
+		return this.from(1);
+	}
+
+	next(by = 1) {
+		const song = this.from(by);
 		if (song) this.press(song);
 	}
 
@@ -162,7 +175,9 @@ export class Page {
 	lookAhead() {
 		clearTimeout(this.ahead);
 		this.ahead = setTimeout(() => {
-			if (this.following && this.player.playing) compOf(this.following).then((comp) => this.player.prepare(comp), () => {});
+			if (!this.following || !this.player.playing) return;
+			compOf(this.following).then((comp) => this.player.prepare(comp), () => {});
+			this.lock.ready([1, 2, 3, 4].map((by) => this.from(by)).filter(Boolean));
 		}, 1500);
 	}
 
@@ -227,6 +242,8 @@ export class Page {
 	}
 
 	tick() {
+		// Now and then, as the two clocks are not the same.
+		if (this.player.playing && ++this.ticks % 20 === 0) this.lock.place();
 		if (this.player.playing && !document.hidden) this.line.style.transform = `scaleX(${this.player.progress.toFixed(4)})`;
 	}
 }
