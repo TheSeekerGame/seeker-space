@@ -18,13 +18,14 @@
 		<div></div>
 		<h1>SEEKER RADIO</h1>
 		<script type="module">
-			import { readSong, drawCover } from '../js/studio.js';
-			const { songs } = await (await fetch('../data/songs.json')).json();
-			for (const event of songs.slice(0, 10)) {
+			import { artFor, drawArt } from '../../seeker-art/js/embed.js';
+			const all = [];
+			for (let i = 0; i < 10; i++) {
 				const canvas = document.createElement('canvas');
 				document.querySelector('div').append(canvas);
-				drawCover(canvas, await readSong(event.tags.find((t) => t[0] === 'song')[1]), 472);
+				all.push(drawArt(canvas, artFor(`${new URLSearchParams(location.search).get('s') || 'radio'} ${i}`), { width: 472, height: 472, dpr: 1 }));
 			}
+			await Promise.all(all);
 			await document.fonts.load('600 84px "JetBrains Mono"');
 			document.title = 'ready';
 		</script>

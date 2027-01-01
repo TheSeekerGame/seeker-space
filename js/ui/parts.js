@@ -50,13 +50,19 @@ export function compOf(song) {
 	return comps.get(song.payload);
 }
 
-// Draws pictures as they come into sight.
+// Draws pictures as they come into sight, the small ones after the large.
+const LARGE = 100;
+const large = new Set();
 const sight = new IntersectionObserver(
 	(entries) => {
-		for (const { target, isIntersecting } of entries) {
-			if (!isIntersecting) continue;
-			sight.unobserve(target);
-			target.paint();
+		const seen = entries.filter((x) => x.isIntersecting).map((x) => x.target);
+		for (const canvas of seen.sort((a, b) => b.across - a.across)) {
+			sight.unobserve(canvas);
+			if (canvas.across < LARGE) canvas.paint();
+			else {
+				const done = canvas.paint().finally(() => large.delete(done));
+				large.add(done);
+			}
 		}
 	},
 	{ rootMargin: '300px' },
@@ -71,10 +77,12 @@ export function picture(code, otherwise, width, height = width, className = '') 
 	canvas.paint = async () => {
 		const kit = await art;
 		if (!kit) return;
+		if (width < LARGE) await Promise.allSettled(large);
 		const look = (code && kit.readArt(code)) || (await otherwise(kit));
 		if (look) await kit.drawArt(canvas, look, { width, height, dpr: sharp() });
 		canvas.classList.add('drawn');
 	};
+	canvas.across = width;
 	sight.observe(canvas);
 	return canvas;
 }

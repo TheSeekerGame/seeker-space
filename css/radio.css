@@ -294,6 +294,8 @@ p a {
 	width: 44px;
 	height: 44px;
 	flex: none;
+	overflow: hidden;
+	border-radius: 11px;
 }
 
 .bar .words {
@@ -664,8 +666,15 @@ p a {
 .card .sky {
 	position: absolute;
 	inset: 0;
-	-webkit-mask: linear-gradient(to top, #0000, #000 62%);
-	mask: linear-gradient(to top, #0000, #000 62%);
+	-webkit-mask: linear-gradient(to top, #0000, #000 74%);
+	mask: linear-gradient(to top, #0000, #000 74%);
+}
+
+.card .sky::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(to top right, #000000e0, #00000080 34%, #0000 62%);
 }
 
 .card .sky .picture {
