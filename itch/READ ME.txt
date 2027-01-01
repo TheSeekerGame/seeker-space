@@ -1,7 +1,7 @@
 THANK YOU!
 
 Your support pays for the time that goes into The Seeker: SEEKER AUDIO,
-SEEKER RADIO, the game, the art. All of it is free and open source.
+SEEKER SPACE, the game, the art. All of it is free and open source.
 
 
 GET YOUR SUPPORTER NUMBER
@@ -10,8 +10,8 @@ GET YOUR SUPPORTER NUMBER
    It is also in the email from itch.io, and looks like this:
    https://c12hz.itch.io/donation/download/...
 
-2. Open https://theseekergame.github.io/seeker-radio/
-   and press "support" at the bottom of the page.
+2. Open https://theseekergame.github.io/seeker-space/
+   and press "support" (the heart) at the top of the page.
 
 3. Paste the address and press "get my number".
 
@@ -34,4 +34,4 @@ put it right. Please do not post the download address in public.
 MAKE SOMETHING
 
 https://theseekergame.github.io/seeker-audio/v2/
-https://theseekergame.github.io/seeker-radio/
+https://theseekergame.github.io/seeker-space/

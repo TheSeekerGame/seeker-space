@@ -1,8 +1,8 @@
-# SEEKER RADIO
+# SEEKER SPACE
 
 Songs made with [SEEKER AUDIO](https://github.com/TheSeekerGame/seeker-audio): play them, remix them, publish yours.
 
-**https://theseekergame.github.io/seeker-radio/**
+**https://theseekergame.github.io/seeker-space/**
 
 A song here is not a recording. It is a few hundred characters that the engine turns into sound in your browser, so any song can be opened, changed, and published again, and every remix knows what it was made from.
 
@@ -25,7 +25,7 @@ Kind `30078`, one per song, replaced when it is renamed:
 | tag | |
 | --- | --- |
 | `d` | the song's own mark |
-| `t` | `seeker-radio` |
+| `t` | `seeker-space` |
 | `title`, `name` | the song, and who made it |
 | `song` | the song itself, as in a SEEKER AUDIO link (`?s=…`) |
 | `from` | what it was made from: `<d>-<first 8 of the key>`, as in the address of its page |
@@ -33,7 +33,7 @@ Kind `30078`, one per song, replaced when it is renamed:
 | `art` | its cover, as a SEEKER ART code; without one it gets a cover of its own |
 | `license` | `CC-BY-4.0` |
 
-A profile is also kind `30078`, with `d` `seeker-radio-profile`, `t` `seeker-radio-profile`, and `name`, `about`, `link`, `face`, `banner`, and `pin` (the song that comes first). A chat message is kind `9` with `t` `seeker-radio`, and `q` for a song that goes along.
+A profile is also kind `30078`, with `d` `seeker-space-profile`, `t` `seeker-space-profile`, and `name`, `about`, `link`, `face`, `banner`, and `pin` (the song that comes first). A chat message is kind `9` with `t` `seeker-space`, and `q` for a song that goes along.
 
 Any Nostr client can read and write these. What is not valid is ignored.
 
@@ -42,8 +42,8 @@ Any Nostr client can read and write these. What is not valid is ignored.
 ```
 git clone https://github.com/TheSeekerGame/seeker-audio
 git clone https://github.com/TheSeekerGame/seeker-art
-git clone https://github.com/TheSeekerGame/seeker-radio
-cd seeker-radio
+git clone https://github.com/TheSeekerGame/seeker-space
+cd seeker-space
 npm start
 ```
 

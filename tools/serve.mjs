@@ -1,7 +1,7 @@
 // Serves the page as it is online, next to the studio it takes its sound from, with a relay
 // of its own:
 //
-//   npm start            http://127.0.0.1:8480/seeker-radio/?topic=seeker-radio&relays=ws://127.0.0.1:8481
+//   npm start            http://127.0.0.1:8480/seeker-space/?topic=seeker-space&relays=ws://127.0.0.1:8481
 //
 // The studio and SEEKER ART are looked for beside this folder.
 
@@ -23,7 +23,7 @@ export function startSite(port = 0) {
 		try {
 			const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
 			const [, site, ...rest] = path.split('/');
-			const root = site === 'seeker-radio' ? here : site === 'seeker-audio' ? studio : site === 'seeker-art' ? art : null;
+			const root = site === 'seeker-space' ? here : site === 'seeker-audio' ? studio : site === 'seeker-art' ? art : null;
 			if (!root || rest.some((p) => p.startsWith('.'))) throw new Error('not here');
 			let file = join(root, ...rest);
 			if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
@@ -40,5 +40,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	if (!studio) console.log('The studio is not beside this folder: git clone https://github.com/TheSeekerGame/seeker-audio ../seeker-audio');
 	const relay = await startRelay(8481);
 	const site = await startSite(8480);
-	console.log(`${site.url}/seeker-radio/?topic=seeker-radio&relays=${relay.url}`);
+	console.log(`${site.url}/seeker-space/?topic=seeker-space&relays=${relay.url}`);
 }

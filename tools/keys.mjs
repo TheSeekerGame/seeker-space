@@ -1,4 +1,4 @@
-// Makes the two keys a copy of SEEKER RADIO needs, in .keys/, which git leaves alone:
+// Makes the two keys a copy of SEEKER SPACE needs, in .keys/, which git leaves alone:
 //   house.txt   whoever pastes it on the page (you → another device) is its editor
 //   claims.txt  CLAIM_SECRET, a secret of the repository (tools/supporters.mjs)
 // and prints the public halves, for js/config.js. Keys that are there are kept.

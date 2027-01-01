@@ -7,7 +7,7 @@ import { icon, button, link, person, face, known, cover, ago, many } from './par
 
 const SHOWN = 120;
 const SONGS_SHOWN = 60;
-const PLACE = 'seeker-radio.stream';
+const PLACE = 'seeker-space.stream';
 // Songs someone puts out within this long of each other are told of as one.
 const TOGETHER_S = 6 * 3600;
 const wide = matchMedia('(min-width: 1100px)');
@@ -36,7 +36,7 @@ export class Stream {
 		this.form = h('form', { onsubmit: (e) => (e.preventDefault(), this.send()) }, this.chip, this.name, h('div', { class: 'row' }, this.input, this.add, h('button', { class: 'btn icon small primary', 'aria-label': 'send' }, icon('send'))));
 		this.closed = h('p', { class: 'muted', hidden: true }, 'the chat is closed for now');
 		this.pause = button(null, 'close the chat', () => page.net.list(HIDDEN, 'x', CHAT).catch(() => toast('no answer from the network — try again')), { class: 'btn small', hidden: true });
-		this.el = h('aside', { class: 'stream' }, h('header', {}, h('b', {}, 'on air'), this.pause, h('button', { class: 'btn icon small', 'aria-label': 'close', onclick: () => this.toggle(false) }, iconEl('close'))), this.lines, this.form, this.closed);
+		this.el = h('aside', { class: 'stream' }, h('header', {}, h('b', {}, 'live'), this.pause, h('button', { class: 'btn icon small', 'aria-label': 'close', onclick: () => this.toggle(false) }, iconEl('close'))), this.lines, this.form, this.closed);
 		this.open = wide.matches && !this.saved.closed;
 		wide.addEventListener('change', () => this.toggle(wide.matches && !this.saved.closed, false));
 		this.show();

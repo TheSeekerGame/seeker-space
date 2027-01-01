@@ -1,5 +1,5 @@
 {
-	"name": "seeker-radio",
+	"name": "seeker-space",
 	"private": true,
 	"type": "module",
 	"description": "Songs as links: publish, play, and remix what SEEKER AUDIO makes. No build step; these scripts are for development.",
