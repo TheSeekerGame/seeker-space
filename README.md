@@ -18,7 +18,7 @@ There is no server and no account.
 - **Links show the cover.** The same workflow makes a page for each song, `s/<song>/`, with a picture drawn from its cover and its name ([tools/pages.mjs](tools/pages.mjs)). It only takes whoever opens it to the song.
 - **Sound and videos** come from the studio, through one file made for other pages: [`v2/js/embed.js`](https://github.com/TheSeekerGame/seeker-audio/blob/main/v2/js/embed.js).
 - **Pictures** come from [SEEKER ART](https://github.com/TheSeekerGame/seeker-art) in the same way. A cover, a profile picture, and a background are a few characters each, and your device draws them, so nothing is uploaded.
-- **The chat** is on the relays only and is not kept here. Links stay out of it, except to songs. *reply* answers a message, and what it answers is shown above it. An `@` and a name calls someone. What is meant for you is lit, and a button leads to what you have not seen.
+- **The chat** is on the relays only and is not kept here. Links stay out of it, except to songs. *reply* answers a message or a song that came out, and what it answers is shown above it. An `@` and a name calls someone. What is meant for you is lit, and a button leads to what you have not seen.
 - **Notifications.** A number by your picture: likes and remixes of your songs, answers, your name in the chat, and songs of yours that someone put there. The list is on your own page. Editors can hide a message or a person, or close the chat; anyone can mute anyone for themselves.
 - **Latest, trending, top.** *Latest* is every song, the newest first. *Top* is the most liked of all time. *Trending* is what is liked now: a like counts half as much three days later, a remix by someone else counts for more than a like, and a new song gets a little of its own so that it is heard at all. Each goes together with a style. No place can be bought.
 - **Supporters** are those who [donated](https://c12hz.itch.io/donation) and pasted their download link. They have the Seeker's eye by their name, the name for themselves, a ring around their picture, and an animated background. No song and no tool is locked behind it. The link is encrypted in the browser, so that only the workflow can read it, and checked with itch.io.
@@ -38,7 +38,7 @@ Kind `30078`, one per song, replaced when it is renamed:
 | `art` | its cover, as a SEEKER ART code; without one it gets a cover of its own |
 | `license` | `CC-BY-4.0` |
 
-A profile is also kind `30078`, with `d` `seeker-space-profile`, `t` `seeker-space-profile`, and `name`, `about`, `link`, `face`, `banner`, and `pin` (the song that comes first). A chat message is kind `9` with `t` `seeker-space`, `q` for a song that goes along and for the message it answers, and `p` for everyone it calls by name (`['p', key, '', 'the name as written']`).
+A profile is also kind `30078`, with `d` `seeker-space-profile`, `t` `seeker-space-profile`, and `name`, `about`, `link`, `face`, `banner`, and `pin` (the song that comes first). A chat message is kind `9` with `t` `seeker-space`, `q` for a song that goes along and for the message it answers, `a` with `reply` for the song it answers (`['a', address, '', 'reply']`), and `p` for everyone it calls by name (`['p', key, '', 'the name as written']`).
 
 Any Nostr client can read and write these. What is not valid is ignored.
 

@@ -140,13 +140,13 @@ export function profileOf(event, topic) {
 }
 
 // Something said in the chat. Links stay out of it, except to a song here, which goes along
-// as a song. `re` is the message it answers, `to` are those it names: [{ pubkey, name }], with
+// as a song. `re` is the message or the song it answers, `to` are those it names: [{ pubkey, name }], with
 // the name as it is written after an @.
 export function messageDraft({ topic, text, name, song = null, link = '', re = null, to = [] }) {
 	return {
 		kind: KIND.message,
 		content: [clean(text, MESSAGE_LENGTH), song && link].filter(Boolean).join('\n'),
-		tags: [['t', topic], ...(name ? [['name', clean(name, NAME_LENGTH)]] : []), ...(song ? [['q', song.address]] : []), ...(re ? [['q', re.id, '', re.pubkey]] : []), ...to.slice(0, NAMED_MOST).map(({ pubkey, name: as }) => ['p', pubkey, '', as])],
+		tags: [['t', topic], ...(name ? [['name', clean(name, NAME_LENGTH)]] : []), ...(song ? [['q', song.address]] : []), ...(!re ? [] : re.address ? [['a', re.address, '', 'reply']] : [['q', re.id, '', re.pubkey]]), ...to.slice(0, NAMED_MOST).map(({ pubkey, name: as }) => ['p', pubkey, '', as])],
 	};
 }
 
@@ -162,11 +162,12 @@ export function messageOf(event, topic) {
 	const quotes = tagsOf(event, 'q');
 	const quoted = quotes.find((q) => q.startsWith(`${KIND.song}:`)) || null;
 	const re = quotes.find((q) => isHex(q)) || null;
+	const reSong = event.tags.find(([t, a, , how]) => t === 'a' && how === 'reply' && a.startsWith(`${KIND.song}:`))?.[1] || null;
 	const text = clean(event.content.replace(LINKS, ' '), MESSAGE_LENGTH);
 	// Nobody is named who cannot be seen to be.
 	const to = event.tags.filter(([t, who, , as]) => t === 'p' && isHex(who) && as && as === clean(as, NAME_LENGTH + 8)).slice(0, NAMED_MOST).map(([, pubkey, , as]) => ({ pubkey, name: as })).filter(({ name: as }) => text.includes(`@${as}`));
 	if (!text && !quoted) return null;
-	return { id: event.id, pubkey: event.pubkey, text, name: clean(tagOf(event, 'name'), NAME_LENGTH), quoted, re, to, at: event.created_at };
+	return { id: event.id, pubkey: event.pubkey, text, name: clean(tagOf(event, 'name'), NAME_LENGTH), quoted, re, reSong, to, at: event.created_at };
 }
 
 // Nobody is heard more often than this in a minute, and no more is kept than this.
@@ -519,6 +520,7 @@ export class Songs {
 	meantFor(message, pubkey) {
 		if (!pubkey || message.pubkey === pubkey) return null;
 		if (message.re && this.messages.get(message.re)?.pubkey === pubkey) return 'reply';
+		if (this.byAddress.get(message.reSong)?.pubkey === pubkey) return 'comment';
 		if (message.to.some((t) => t.pubkey === pubkey)) return 'mention';
 		return this.byAddress.get(message.quoted)?.pubkey === pubkey ? 'song' : null;
 	}
@@ -537,7 +539,7 @@ export class Songs {
 		}
 		for (const message of this.said(muted)) {
 			const type = this.meantFor(message, pubkey);
-			if (type) out.push({ type, who: [message.pubkey], message, song: this.byAddress.get(message.quoted) || null, at: message.at });
+			if (type) out.push({ type, who: [message.pubkey], message, song: this.byAddress.get(type === 'comment' ? message.reSong : message.quoted) || null, at: message.at });
 		}
 		return out.sort((a, b) => b.at - a.at);
 	}

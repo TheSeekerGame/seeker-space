@@ -14,6 +14,8 @@ const PLACE = 'seeker-space.stream';
 // Songs someone puts out within this long of each other are told of as one.
 const TOGETHER_S = 6 * 3600;
 const wide = matchMedia('(min-width: 1100px)');
+// There is little room, and everything here is some time ago.
+const since = (at) => ago(at).replace(' ago', '');
 
 const remember = (what) => {
 	try {
@@ -107,7 +109,7 @@ export class Stream {
 		const rows = new Map();
 		for (const item of this.items) {
 			const re = this.heard.get(item.message?.re);
-			const key = [item.message?.id || item.number || item.songs.map((s) => s.event.id).join(), known(page, item.pubkey, item.songs?.[0]), item.message?.quoted && !!songs.byAddress.get(item.message.quoted), item.of && known(page, item.of.pubkey, item.of), re && known(page, re.pubkey, re), item.message && this.shut, item.message && songs.meantFor(item.message, me.pubkey), item.message?.to.map((t) => known(page, t.pubkey)), net.isEditor].join(' ');
+			const key = [item.message?.id || item.number || item.songs.map((s) => s.event.id).join(), known(page, item.pubkey, item.songs?.[0]), item.message?.quoted && !!songs.byAddress.get(item.message.quoted), item.of && known(page, item.of.pubkey, item.of), re && known(page, re.pubkey, re), !!songs.byAddress.get(item.message?.reSong), this.shut, item.message && songs.meantFor(item.message, me.pubkey), item.message?.to.map((t) => known(page, t.pubkey)), net.isEditor].join(' ');
 			rows.set(key, this.rows.get(key) || this.row(item));
 		}
 		const list = [...rows.values()];
@@ -150,7 +152,7 @@ export class Stream {
 		const [first] = this.calls;
 		this.call.hidden = !first;
 		if (first) {
-			const text = this.calls.length > 1 ? `${this.calls.length} for you` : `${songs.nameOf(first.who, first.message)} ${{ reply: 'replied to you', mention: 'mentioned you', song: 'shared your song' }[first.type]}`;
+			const text = this.calls.length > 1 ? `${this.calls.length} for you` : `${songs.nameOf(first.who, first.message)} ${{ reply: 'replied to you', comment: 'replied to your song', mention: 'mentioned you', song: 'shared your song' }[first.type]}`;
 			if (this.call.textContent !== text) this.call.replaceChildren(iconEl('back'), text);
 			this.call.classList.toggle('below', first.below);
 		}
@@ -173,22 +175,23 @@ export class Stream {
 	row(item) {
 		const { page } = this;
 		const { pubkey, at, message } = item;
-		const time = h('time', { 'data-at': at }, ago(at));
+		const time = h('time', { 'data-at': at }, since(at));
 		const who = person(page, pubkey, item.songs?.[0] || (message && { name: message.name }));
+		const reply = (name, onclick) => (this.shut ? null : h('button', { class: 'reply', 'aria-label': `reply to ${name}`, onclick }, icon('reply'), 'reply'));
 		const pic = link(page, { by: pubkey }, { class: 'pic-door', tabindex: -1, 'aria-hidden': 'true' }, face(page, pubkey, 30));
 		if (message) {
 			const song = page.songs.byAddress.get(message.quoted);
 			const own = pubkey === page.me.pubkey;
 			const act = own || page.net.isEditor ? h('button', { class: 'act', 'aria-label': 'take it away', onclick: () => this.takeAway(message, own) }, iconEl('close')) : null;
 			const re = this.heard.get(message.re);
-			const reply = this.shut ? null : h('button', { class: 'reply', 'aria-label': `reply to ${page.songs.nameOf(pubkey, message)}`, onclick: () => this.answer(message) }, 'reply');
+			const reSong = page.songs.byAddress.get(message.reSong);
 			const mine = page.songs.meantFor(message, page.me.pubkey);
-			return h('div', { class: `line-of said ${mine ? 'to-me' : ''}`, 'data-id': message.id }, pic, h('div', {}, h('p', { class: 'by' }, who, time, reply, act), re ? this.quote(re) : null, message.text ? h('p', { class: 'text' }, ...this.words(message)) : null, song ? this.little(song) : null));
+			return h('div', { class: `line-of said ${mine ? 'to-me' : ''}`, 'data-id': message.id }, pic, h('div', {}, h('p', { class: 'by' }, who, h('span', { class: 'meta' }, time, reply(page.songs.nameOf(pubkey, message), () => this.answer(message)), act)), re || reSong ? this.quote(re || reSong) : null, message.text ? h('p', { class: 'text' }, ...this.words(message)) : null, song ? this.little(song) : null));
 		}
-		if (item.number) return h('div', { class: 'line-of' }, pic, h('div', {}, h('p', { class: 'by' }, who, h('span', {}, 'supports SEEKER SPACE'), time)));
+		if (item.number) return h('div', { class: 'line-of' }, pic, h('div', {}, h('p', { class: 'by' }, who, h('span', {}, 'supports SEEKER SPACE'), h('span', { class: 'meta' }, time, reply(page.songs.nameOf(pubkey), () => this.greet(pubkey))))));
 		const { songs, of } = item;
 		const song = songs.at(-1);
-		return h('div', { class: 'line-of' }, pic, h('div', {}, h('p', { class: 'by' }, who, h('span', {}, of ? 'remixed ' : songs.length > 1 ? `put out ${many(songs.length, 'song')}` : 'put out a song', of ? link(page, { song: of.key }, { class: 'title' }, of.title) : null), time), this.little(song)));
+		return h('div', { class: 'line-of', 'data-songs': songs.map((s) => s.key).join(' ') }, pic, h('div', {}, h('p', { class: 'by' }, who, h('span', {}, of ? 'remixed ' : songs.length > 1 ? `put out ${many(songs.length, 'song')}` : 'put out a song', of ? link(page, { song: of.key }, { class: 'title' }, of.title) : null), h('span', { class: 'meta' }, time, reply(song.title, () => this.answer(song)))), this.little(song)));
 	}
 
 	little(song) {
@@ -282,29 +285,48 @@ export class Stream {
 	// What a message answers, which leads to it.
 	quote(re) {
 		const { songs, me } = this.page;
-		return h('button', { class: `quote ${re.pubkey === me.pubkey ? 'to-me' : ''}`, onclick: () => this.find(re.id) }, ...this.gist(re, songs));
+		return h('button', { class: `quote ${re.pubkey === me.pubkey ? 'to-me' : ''}`, onclick: () => this.find(re) || this.page.go({ song: re.key }) }, ...this.gist(re, songs));
 	}
 
 	gist(message, songs = this.page.songs) {
-		return [h('b', {}, songs.nameOf(message.pubkey, message)), h('span', {}, message.text || songs.byAddress.get(message.quoted)?.title || 'a song')];
+		return [h('b', {}, songs.nameOf(message.pubkey, message)), h('span', {}, message.text || message.title || songs.byAddress.get(message.quoted)?.title || 'a song')];
 	}
 
-	find(id) {
-		if (!this.lines.querySelector(`[data-id="${id}"]`)) {
+	// A message, by its id or whole, or a song.
+	find(what) {
+		const id = what.id || what;
+		const where = what.key ? `[data-songs~="${what.key}"]` : `[data-id="${id}"]`;
+		if (!what.key && !this.lines.querySelector(where)) {
 			this.reach = id;
 			this.update();
 		}
-		const el = this.lines.querySelector(`[data-id="${id}"]`);
+		const el = this.lines.querySelector(where);
 		if (!el) return false;
 		el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 		el.animate([{ background: '#26262c' }, { background: '#26262c', offset: 0.5 }, {}], 1600);
 		return true;
 	}
 
-	// What is said next answers this message, or nothing.
-	answer(message) {
+	// Whoever has no account yet makes one, and then goes on.
+	known(then) {
 		const { page } = this;
-		if (message && !page.me.name && !page.songs.ownName(page.me.pubkey)) return openAccount(page, () => (page.update(), this.answer(message)));
+		if (page.me.name || page.songs.ownName(page.me.pubkey)) return true;
+		openAccount(page, () => (page.update(), then()));
+		return false;
+	}
+
+	// Begins with someone's name.
+	greet(pubkey) {
+		if (!this.known(() => this.greet(pubkey))) return;
+		const name = this.page.songs.nameOf(pubkey);
+		this.named.set(name, pubkey);
+		this.input.value = `@${name} ${this.input.value}`.slice(0, MESSAGE_LENGTH);
+		this.input.focus();
+	}
+
+	// What is said next answers this message or song, or nothing.
+	answer(message) {
+		if (message && !this.known(() => this.answer(message))) return;
 		this.re = message;
 		this.reChip.hidden = !message;
 		this.reChip.replaceChildren(...(message ? [icon('reply'), h('span', { class: 'gist' }, ...this.gist(message)), h('button', { type: 'button', 'aria-label': 'no reply', onclick: () => this.answer(null) }, iconEl('close'))] : []));
@@ -360,6 +382,6 @@ export class Stream {
 	}
 
 	times() {
-		for (const el of this.lines.querySelectorAll('time')) el.textContent = ago(Number(el.dataset.at));
+		for (const el of this.lines.querySelectorAll('time')) el.textContent = since(Number(el.dataset.at));
 	}
 }

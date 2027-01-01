@@ -157,10 +157,13 @@ test('what is said to someone, and what else is new to them', async () => {
 	const many = await say(bo, { text: '@a1 @a2 @a3 @a4 @a5 @ana', to: [...[1, 2, 3, 4, 5].map((i) => ({ pubkey: other, name: `a${i}` })), { pubkey: me, name: 'ana' }] }, now - 200);
 	assert.deepEqual([re, called, shared, plain, sly, many].map((m) => s.meantFor(m, me)), ['reply', 'mention', 'song', null, null, null]);
 	assert.equal(s.meantFor(first, me), null);
+	// An answer to a song is for whoever made it, and no song goes along with it.
+	const comment = await say(bo, { text: 'so deep', re: mine }, now - 950);
+	assert.deepEqual([comment.reSong, comment.quoted, s.meantFor(comment, me)], [mine.address, null, 'comment']);
 	s.take(await signEvent({ kind: KIND.like, content: '+', tags: [['a', mine.address]], created_at: now - 100 }, bo));
 	s.take(await signEvent({ kind: KIND.like, content: '+', tags: [['a', mine.address]], created_at: now - 50 }, editor));
 	s.take(await signEvent({ kind: KIND.like, content: '+', tags: [['a', mine.address]], created_at: now - 10 }, ana));
-	assert.deepEqual(s.newsFor(me).map((x) => [x.type, x.who.length, x.at]), [['like', 2, now - 50], ['song', 1, now - 500], ['mention', 1, now - 600], ['reply', 1, now - 700]]);
+	assert.deepEqual(s.newsFor(me).map((x) => [x.type, x.who.length, x.at]), [['like', 2, now - 50], ['song', 1, now - 500], ['mention', 1, now - 600], ['reply', 1, now - 700], ['comment', 1, now - 950]]);
 	assert.deepEqual(s.newsFor(me, new Set([other])).map((x) => [x.type, x.who.length]), [['like', 1]]);
 	assert.deepEqual(s.newsFor(other), []);
 });

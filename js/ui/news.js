@@ -5,10 +5,10 @@ import { h } from '../studio.js';
 import { link, person, known, ago, many } from './parts.js';
 
 const SHOWN = 6;
-const DID = { like: 'liked', remix: 'remixed', reply: 'replied to you', mention: 'mentioned you', song: 'shared' };
+const DID = { like: 'liked', remix: 'remixed', reply: 'replied to you', comment: 'replied to', mention: 'mentioned you', song: 'shared' };
 
 // The song it is about, where the sentence needs one.
-const about = ({ type, song, of }) => (type === 'remix' ? of : type === 'like' || type === 'song' ? song : null);
+const about = ({ type, song, of }) => (type === 'remix' ? of : type === 'like' || type === 'song' || type === 'comment' ? song : null);
 // What the first of them called themselves there, if it is theirs.
 const said = ({ type, message, song }) => message || (type === 'remix' ? song : null);
 const others = (who) => (who.length > 1 ? ` and ${many(who.length - 1, 'other')}` : '');

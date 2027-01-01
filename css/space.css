@@ -1221,8 +1221,15 @@ p a {
 	color: var(--text-2);
 }
 
-.line-of time {
+.line-of .meta {
 	margin-left: auto;
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.line-of time {
 	font-size: 10px;
 	line-height: 17px;
 	color: #5b5b65;
@@ -1318,9 +1325,17 @@ p a {
 
 .line-of .reply {
 	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
 	font-size: 10px;
 	line-height: 17px;
 	color: var(--muted);
+}
+
+.line-of .reply svg {
+	width: 13px;
+	height: 13px;
 }
 
 /* Larger to a finger than it looks. */
