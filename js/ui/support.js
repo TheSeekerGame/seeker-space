@@ -36,7 +36,7 @@ export function openSupport(page) {
 	const box = modal([
 		card(page, me.pubkey, { gave: true, name, size: 84 }),
 		h('h3', { class: 'perks' }, 'supporter perks:'),
-		h('ul', { class: 'gifts' }, h('li', {}, 'your name becomes exclusive'), h('li', {}, 'the Seeker’s eye by your name'), h('li', {}, 'a ring of light around your picture'), h('li', {}, 'animated background'), h('li', {}, 'a place among the ', link(page, { supporters: true }, { onclick: undefined, class: 'to-list' }, 'supporters')), h('li', {}, 'future surprise freebies')),
+		h('ul', { class: 'gifts' }, h('li', {}, 'your name becomes exclusive'), h('li', {}, 'the Seeker’s eye by your name'), h('li', {}, 'a ring of light around your picture'), h('li', {}, 'animated background'), h('li', {}, 'a place among the ', link(page, { supporters: true }, { onclick: undefined, class: 'to-list' }, 'supporters')), h('li', {}, 'future surprise freebies 👀')),
 		...(gave || !net.takesClaims
 			? [h('p', {}, gave ? 'All of it is yours for good. Thank you.' : ''), h('div', { class: 'actions left' }, donate(gave ? 'donate again' : 'donate on itch.io'))]
 			: [
