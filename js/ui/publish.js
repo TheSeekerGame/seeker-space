@@ -2,7 +2,8 @@
 
 import { h, modal, toast } from '../studio.js';
 import { isKey, clean, TITLE_LENGTH, NAME_LENGTH } from '../songs.js';
-import { button, link, cover, compOf } from './parts.js';
+import { button, link, ownCover, compOf } from './parts.js';
+import { Pick } from './pick.js';
 import { readSong } from '../studio.js';
 import { openShare } from './share.js';
 
@@ -23,6 +24,7 @@ export async function openPublish(page, { payload, from }) {
 		return toast(same.key === parent?.key ? 'nothing in it has changed yet' : 'this song is already here');
 	}
 	const song = { payload, title: comp.name };
+	const look = new Pick({ otherwise: (kit) => ownCover(kit, song), format: 'cover', name: 'cover' });
 	const title = h('input', { type: 'text', value: comp.name, maxlength: TITLE_LENGTH, 'aria-label': 'title', placeholder: 'title', required: true });
 	const name = h('input', { type: 'text', value: me.name, maxlength: NAME_LENGTH, 'aria-label': 'your name', placeholder: 'your name', autocomplete: 'nickname' });
 	const go = h('button', { class: 'btn primary', type: 'submit' }, 'publish');
@@ -33,7 +35,9 @@ export async function openPublish(page, { payload, from }) {
 		go.textContent = 'publishing…';
 		try {
 			me.name = name.value;
-			const done = await net.publish({ payload, title: clear, name: me.name, from: parent && { key: parent.key, pubkey: parent.pubkey } });
+			const profile = songs.profiles.get(me.pubkey);
+			if (profile && me.name && profile.name !== me.name) await net.introduce({ name: me.name });
+			const done = await net.publish({ payload, title: clear, name: me.name, art: look.code, from: parent && { key: parent.key, pubkey: parent.pubkey } });
 			if (!done) throw new Error('not read back');
 			box.close();
 			page.player.stop();
@@ -49,7 +53,7 @@ export async function openPublish(page, { payload, from }) {
 	const box = modal(
 		[
 			h('form', { class: 'publish', onsubmit: (e) => (e.preventDefault(), publish()) },
-				h('button', { type: 'button', class: 'face', 'aria-label': 'play', onclick: () => (page.player.playing ? page.player.stop() : compOf(song).then((c) => page.player.play(c))) }, cover(song, 150)),
+				h('div', { class: 'look' }, h('button', { type: 'button', class: 'face', 'aria-label': 'play', onclick: () => (page.player.playing ? page.player.stop() : compOf(song).then((c) => page.player.play(c))) }, look.place), look.controls),
 				h('div', { class: 'fields' }, title, name, parent ? h('p', { class: 'muted' }, 'from ', h('b', {}, parent.title), ' by ', songs.nameOf(parent.pubkey, parent)) : null, go),
 			),
 			h('p', { class: 'small' }, 'Anyone may play it, share it, and make their own version, naming you (', h('a', { href: 'https://creativecommons.org/licenses/by/4.0/', target: '_blank', rel: 'noopener' }, 'CC BY'), ').'),

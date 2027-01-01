@@ -6,12 +6,13 @@ import { isKey } from '../songs.js';
 import { encodeKey, decodeKey } from '../nostr/bech32.js';
 import { Me } from '../me.js';
 import { Network } from '../network.js';
-import { icon, button, link, person, cover, compOf, Tile } from './parts.js';
+import { icon, button, link, person, face, known, cover, compOf, Tile } from './parts.js';
 import { Home } from './home.js';
 import { SongView } from './song.js';
 import { PersonView } from './person.js';
 import { openPublish } from './publish.js';
-import { openSupport } from './support.js';
+import { openSupport, SupportersView } from './support.js';
+import { Stream } from './stream.js';
 import { openShare } from './share.js';
 
 const TITLE = document.title;
@@ -28,14 +29,17 @@ export class Page {
 		this.tiles = new Map();
 		this.main = h('main', {});
 		this.dot = h('i', { class: 'dot', hidden: true });
-		const you = h('a', { class: 'btn icon you', href: '?you', 'aria-label': 'you', title: 'you', onclick: (e) => (e.preventDefault(), this.go({ you: true })) }, icon('person'), this.dot);
+		const you = h('a', { class: 'btn icon you', href: '?you', 'aria-label': 'you', title: 'you', onclick: (e) => (e.preventDefault(), this.go({ you: true })) });
+		this.you = you;
+		this.stream = new Stream(this);
 		this.bar = h('footer', { class: 'bar', hidden: true });
 		root.replaceChildren(
-			h('header', { class: 'top' }, link(this, {}, { class: 'brand' }, 'PLAYFIELD'), h('a', { class: 'btn primary', href: STUDIO }, '✦ make a song'), you),
+			h('header', { class: 'top' }, link(this, {}, { class: 'brand' }, TITLE), h('button', { class: 'btn support', onclick: () => openSupport(this), 'aria-label': 'support' }, icon('heart'), h('span', {}, 'support')), h('a', { class: 'btn primary', href: STUDIO }, '✦ make', h('span', {}, ' a song')), this.stream.door, you),
 			this.main,
-			h('nav', { class: 'foot' }, h('button', { onclick: () => openSupport(this) }, 'support'), h('a', { href: STUDIO }, 'seeker audio'), h('a', { href: 'https://github.com/TheSeekerGame/playfield', rel: 'noopener' }, 'open source'), h('a', { href: 'https://x.com/TheSeekerGame', rel: 'noopener' }, 'the seeker')),
+			h('nav', { class: 'foot' }, link(this, { supporters: true }, {}, 'supporters'), h('a', { href: STUDIO }, 'seeker audio'), h('a', { href: 'https://github.com/TheSeekerGame/playfield', rel: 'noopener' }, 'open source'), h('a', { href: 'https://x.com/TheSeekerGame', rel: 'noopener' }, 'the seeker')),
 			this.bar,
 		);
+		root.after(this.stream.el);
 		this.buildBar();
 
 		this.songs.subscribe(() => this.update());
@@ -62,13 +66,13 @@ export class Page {
 
 	// --- Where you are -----------------------------------------------------------------
 
-	address({ song, by, you, fresh }) {
+	address({ song, by, you, fresh, supporters }) {
 		const query = new URLSearchParams();
 		if (song) query.set('song', song);
 		if (by) query.set('by', encodeKey('npub', by));
 		// What a developer set stays.
 		for (const keep of ['relays', 'topic', 'editors', 'claims']) if (new URLSearchParams(location.search).has(keep)) query.set(keep, new URLSearchParams(location.search).get(keep));
-		const text = [you ? 'you' : fresh ? 'new' : '', query.toString()].filter(Boolean).join('&');
+		const text = [you ? 'you' : fresh ? 'new' : supporters ? 'supporters' : '', query.toString()].filter(Boolean).join('&');
 		return text ? `?${text}` : location.pathname;
 	}
 
@@ -82,7 +86,7 @@ export class Page {
 		const song = query.get('song');
 		const by = query.has('you') ? 'me' : decodeKey('npub', query.get('by')) || null;
 		this.view?.leave?.();
-		this.view = isKey(song) ? new SongView(this, song) : by ? new PersonView(this, by) : new Home(this, query.has('new'));
+		this.view = isKey(song) ? new SongView(this, song) : by ? new PersonView(this, by) : query.has('supporters') ? new SupportersView(this) : new Home(this, query.has('new'));
 		this.main.replaceChildren(this.view.el);
 		scrollTo(0, 0);
 		this.update();
@@ -92,6 +96,12 @@ export class Page {
 		this.view?.update();
 		document.title = this.player.playing && this.current ? `${this.current.title} — ${TITLE}` : this.view?.title ? `${this.view.title} — ${TITLE}` : TITLE;
 		const { pubkey, seen } = this.me;
+		const yours = pubkey ? known(this, pubkey) : 'nobody';
+		if (yours !== this.yours) {
+			this.yours = yours;
+			this.you.replaceChildren(pubkey ? face(this, pubkey, 32) : icon('person'), this.dot);
+		}
+		this.stream.update();
 		this.dot.hidden = !pubkey || !this.songs.newsFor(pubkey).some((n) => n.at > seen);
 		this.updateBar();
 	}
@@ -191,7 +201,7 @@ export class Page {
 		this.bar.hidden = !song || this.view?.key === song.key;
 		if (!song) return;
 		const on = this.player.playing || this.player.waiting;
-		const key = [song.event.id, this.songs.nameOf(song.pubkey, song)].join();
+		const key = [song.event.id, known(this, song.pubkey, song)].join();
 		if (this.barOf !== key) {
 			this.barOf = key;
 			this.thumb.replaceChildren(link(this, { song: song.key }, { 'aria-label': song.title }, cover(song, 44)));

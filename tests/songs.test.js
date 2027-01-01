@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Songs, songDraft, songOf, clean, KIND, PICKS, HIDDEN } from '../js/songs.js';
+import { Songs, songDraft, songOf, clean, profileDraft, cleanLink, messageDraft, hasLink, KIND, PICKS, HIDDEN, CHAT } from '../js/songs.js';
 import { signEvent } from '../js/nostr/event.js';
 import { newSecret, publicKey } from '../js/nostr/secp.js';
 import { downloadKey, newClaimKeys, seal, unseal } from '../js/claim.js';
@@ -121,4 +121,49 @@ test('a claim is read only by its key, and only as its sender’s', async () => 
 	assert.equal(await unseal(closed, 'bo', keys.secret), null);
 	assert.equal(await unseal(closed, 'ana', (await newClaimKeys()).secret), null);
 	assert.equal(await unseal('nonsense', 'ana', keys.secret), null);
+});
+
+test('a profile holds only what it may', async () => {
+	const s = store();
+	const say = (more, at = now) => signEvent({ ...profileDraft({ topic, ...more }), created_at: at }, ana);
+	s.take(await say({ name: ' ana\n w ', about: 'x'.repeat(999), link: 'x.com/ana', face: 'a1.abc', banner: '<b>', pin: 'nonsense' }, now - 9));
+	const p = s.profiles.get(publicKey(ana));
+	assert.deepEqual([p.name, p.about.length, p.link, p.face, p.banner, p.pin], ['ana w', 160, 'https://x.com/ana', 'a1.abc', null, null]);
+	s.take(await song(ana, { name: 'old name' }));
+	assert.equal(s.songs.size, 1);
+	assert.equal(s.nameOf(publicKey(ana)), 'ana w');
+	s.take(await say({ name: 'later' }, now - 5));
+	s.take(await say({ name: 'earlier' }, now - 7));
+	assert.equal(s.nameOf(publicKey(ana)), 'later');
+	const copy = store();
+	copy.unpack(JSON.parse(JSON.stringify(s.pack())));
+	assert.deepEqual(copy.pack(), s.pack());
+	for (const bad of ['', 'javascript:alert(1)', 'http://x.com', 'data:text/html,x', 'https://a:b@x.com', 'nowhere', 'https://x.com:99/', 'x'.repeat(300)]) assert.equal(cleanLink(bad), '', bad);
+});
+
+test('the chat: plain words, songs of this place, no links, no flood', async () => {
+	const s = store();
+	const say = (who, more, at = now) => signEvent({ ...messageDraft({ topic, ...more }), created_at: at }, who);
+	const a = songOf(await song(ana, { mark: 'good' }), topic);
+	s.take(a.event);
+	const one = await say(bo, { text: 'listen\nto this https://evil.example/x and www.bad.com', song: a, link: 'https://here/?song=good' });
+	s.take(one);
+	s.take(one);
+	assert.deepEqual(s.said().map((m) => [m.text, m.quoted]), [['listen to this and', a.address]]);
+	assert.ok(hasLink('see http://a.b') && hasLink('www.a.b') && !hasLink('3.5 or so... ok'));
+	for (let i = 0; i < 30; i++) s.take(await say(ana, { text: `n ${i}` }, now - 40 + i));
+	assert.equal(s.said().filter((m) => m.pubkey === publicKey(ana)).length, 8);
+	assert.equal(s.said(new Set([publicKey(ana)])).length, 1);
+	// Taken back by whoever said it, and by nobody else.
+	const gone = (who) => signEvent({ kind: KIND.gone, tags: [['e', one.id]] }, who);
+	s.take(await gone(ana));
+	assert.ok(s.messages.has(one.id));
+	s.take(await gone(bo));
+	assert.ok(!s.messages.has(one.id));
+	assert.equal(s.take(one), false);
+	// An editor hides one, a person, or closes it.
+	s.take(await signEvent({ kind: KIND.list, tags: [['d', HIDDEN], ['p', publicKey(ana)], ['x', CHAT]] }, editor));
+	assert.equal(s.said().length, 0);
+	assert.ok(s.listed(HIDDEN).has(CHAT));
+	assert.ok(!JSON.stringify(s.pack()).includes('"n 3"'));
 });

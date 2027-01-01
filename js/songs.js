@@ -4,14 +4,21 @@
 
 import { tagOf, tagsOf, addressOf } from './nostr/event.js';
 
-export const KIND = { profile: 0, gone: 5, like: 7, list: 30004, song: 30078 };
+export const KIND = { name: 0, gone: 5, like: 7, message: 9, list: 30004, song: 30078 };
 export const TITLE_LENGTH = 60;
 export const NAME_LENGTH = 30;
+export const ABOUT_LENGTH = 160;
+export const MESSAGE_LENGTH = 280;
 export const PICKS = 'playfield-picks';
 export const HIDDEN = 'playfield-hidden';
+export const PROFILE = 'playfield-profile';
+// On the list of what is hidden, this stands for the chat.
+export const CHAT = 'chat';
 
 const PAYLOAD = /^[gz][A-Za-z0-9_.-]{5,20000}$/;
 const KEY = /^[a-z0-9]{4,24}-[0-9a-f]{8}$/;
+// A picture, as SEEKER ART writes it.
+const ART = /^a\d{1,3}\.[A-Za-z0-9_.-]{1,400}$/;
 // A clock may be a little wrong, and no more.
 const AHEAD = 600;
 
@@ -21,6 +28,7 @@ export function clean(text, length) {
 }
 
 export const isKey = (key) => KEY.test(key || '');
+export const isArt = (code) => ART.test(code || '');
 
 // A song's name in addresses: its own mark and the beginning of its maker's key.
 export const keyOf = (mark, pubkey) => `${mark}-${pubkey.slice(0, 8)}`;
@@ -30,7 +38,7 @@ export function newMark() {
 }
 
 // The draft of a song to sign.
-export function songDraft({ topic, mark = newMark(), payload, title, name, from = null, first = null, link }) {
+export function songDraft({ topic, mark = newMark(), payload, title, name, art = null, from = null, first = null, link }) {
 	const now = Math.floor(Date.now() / 1000);
 	return {
 		kind: KIND.song,
@@ -43,6 +51,7 @@ export function songDraft({ topic, mark = newMark(), payload, title, name, from 
 			['name', clean(name, NAME_LENGTH)],
 			['song', payload],
 			['published_at', String(first || now)],
+			...(art ? [['art', art]] : []),
 			...(from ? [['from', from.key], ['p', from.pubkey]] : []),
 			['license', 'CC-BY-4.0'],
 			...(link ? [['r', link]] : []),
@@ -61,6 +70,7 @@ export function songOf(event, topic) {
 	if (!KEY.test(key) || !PAYLOAD.test(payload || '') || !title) return null;
 	const first = Number(tagOf(event, 'published_at'));
 	const from = tagOf(event, 'from');
+	const art = tagOf(event, 'art');
 	return {
 		key,
 		address: addressOf(event),
@@ -68,12 +78,74 @@ export function songOf(event, topic) {
 		title,
 		name: clean(tagOf(event, 'name'), NAME_LENGTH),
 		payload,
+		art: isArt(art) ? art : null,
 		from: isKey(from) && from !== key ? from : null,
 		// When it was first put here: never later than what says so.
 		at: Number.isInteger(first) && first > 1.7e9 && first <= event.created_at ? first : event.created_at,
 		event,
 	};
 }
+
+// A link somebody may put on their page: to the web, and not too long.
+export function cleanLink(text) {
+	let clear = String(text ?? '').trim();
+	if (!clear || clear.length > 200) return '';
+	if (!/^[a-z][a-z0-9+.-]*:/i.test(clear)) clear = `https://${clear.replace(/^\/+/, '')}`;
+	try {
+		const url = new URL(clear);
+		return url.protocol === 'https:' && url.hostname.includes('.') && !url.username && !url.port ? url.href : '';
+	} catch {
+		return '';
+	}
+}
+
+export function profileDraft({ topic, name, about, link, face, banner, pin }) {
+	const tags = { name: clean(name, NAME_LENGTH), about: clean(about, ABOUT_LENGTH), link: cleanLink(link), face, banner, pin };
+	return { kind: KIND.song, content: '', tags: [['d', PROFILE], ['t', `${topic}-profile`], ...Object.entries(tags).filter(([, value]) => value)] };
+}
+
+// What someone says of themselves, or null.
+export function profileOf(event, topic) {
+	if (event.kind !== KIND.song || tagOf(event, 'd') !== PROFILE || !tagsOf(event, 't').includes(`${topic}-profile`)) return null;
+	const art = (name) => (isArt(tagOf(event, name)) ? tagOf(event, name) : null);
+	const pin = tagOf(event, 'pin');
+	return {
+		name: clean(tagOf(event, 'name'), NAME_LENGTH),
+		about: clean(tagOf(event, 'about'), ABOUT_LENGTH),
+		link: cleanLink(tagOf(event, 'link')),
+		face: art('face'),
+		banner: art('banner'),
+		pin: isKey(pin) ? pin : null,
+		at: event.created_at,
+		event,
+	};
+}
+
+// Something said in the chat. Links stay out of it, except to a song here, which goes along
+// as a song.
+export function messageDraft({ topic, text, name, song = null, link = '' }) {
+	return {
+		kind: KIND.message,
+		content: [clean(text, MESSAGE_LENGTH), song && link].filter(Boolean).join('\n'),
+		tags: [['t', topic], ...(name ? [['name', clean(name, NAME_LENGTH)]] : []), ...(song ? [['q', song.address]] : [])],
+	};
+}
+
+const LINKS = /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi;
+export const hasLink = (text) => String(text).search(LINKS) >= 0;
+
+export function messageOf(event, topic) {
+	if (event.kind !== KIND.message || !tagsOf(event, 't').includes(topic) || event.content.length > 2000) return null;
+	const quoted = tagOf(event, 'q');
+	const text = clean(event.content.replace(LINKS, ' '), MESSAGE_LENGTH);
+	if (!text && !quoted) return null;
+	return { id: event.id, pubkey: event.pubkey, text, name: clean(tagOf(event, 'name'), NAME_LENGTH), quoted: quoted?.startsWith(`${KIND.song}:`) ? quoted : null, at: event.created_at };
+}
+
+// Nobody is heard more often than this in a minute, and no more is kept than this.
+const PER_MINUTE = 8;
+const MESSAGES_KEPT = 300;
+const PROFILES_KEPT = 5000;
 
 export class Songs {
 	constructor({ topic, editors = [] }) {
@@ -82,6 +154,8 @@ export class Songs {
 		this.songs = new Map();
 		this.byAddress = new Map();
 		this.names = new Map();
+		this.profiles = new Map();
+		this.messages = new Map();
 		// address → (who → the event that says so)
 		this.likes = new Map();
 		this.gone = new Map();
@@ -108,10 +182,11 @@ export class Songs {
 	take(event) {
 		if (event.created_at > Date.now() / 1000 + AHEAD) return false;
 		const news =
-			event.kind === KIND.song ? this.takeSong(event)
+			event.kind === KIND.song ? this.takeProfile(event) || this.takeSong(event)
+			: event.kind === KIND.message ? this.takeMessage(event)
 			: event.kind === KIND.like ? this.takeLike(tagsOf(event, 'a').at(-1), event.pubkey, event.id)
 			: event.kind === KIND.gone ? this.takeGone(event)
-			: event.kind === KIND.profile ? this.takeName(event)
+			: event.kind === KIND.name ? this.takeName(event)
 			: event.kind === KIND.list ? this.takeList(event)
 			: false;
 		if (news) this.changed();
@@ -128,6 +203,21 @@ export class Songs {
 		}
 		this.songs.set(song.key, song);
 		this.byAddress.set(song.address, song);
+		return true;
+	}
+
+	takeProfile(event) {
+		const profile = profileOf(event, this.topic);
+		if (!profile || this.profiles.get(event.pubkey)?.at >= profile.at) return false;
+		this.profiles.set(event.pubkey, profile);
+		return true;
+	}
+
+	takeMessage(event) {
+		const message = messageOf(event, this.topic);
+		if (!message || this.messages.has(event.id) || this.gone.has(event.id)) return false;
+		this.messages.set(event.id, message);
+		if (this.messages.size > MESSAGES_KEPT * 1.5) for (const { id } of [...this.messages.values()].sort((a, b) => a.at - b.at).slice(0, this.messages.size - MESSAGES_KEPT)) this.messages.delete(id);
 		return true;
 	}
 
@@ -153,6 +243,12 @@ export class Songs {
 			news = true;
 		}
 		for (const id of tagsOf(event, 'e')) {
+			const message = this.messages.get(id);
+			if (message && message.pubkey === event.pubkey) {
+				this.messages.delete(id);
+				this.gone.set(id, event.created_at);
+				news = true;
+			}
 			for (const all of this.likes.values()) {
 				if (all.get(event.pubkey) !== id) continue;
 				all.delete(event.pubkey);
@@ -191,13 +287,13 @@ export class Songs {
 	// --- Asking ------------------------------------------------------------------------
 
 	nameOf(pubkey, song = null) {
-		return this.names.get(pubkey)?.name || song?.name || this.by(pubkey)[0]?.name || 'someone';
+		return this.profiles.get(pubkey)?.name || this.names.get(pubkey)?.name || song?.name || this.by(pubkey)[0]?.name || 'someone';
 	}
 
-	// Addresses on the editors' lists, in their order.
+	// Addresses, people, and messages on the editors' lists, in their order.
 	listed(which) {
 		const out = new Set();
-		for (const pubkey of this.editors) for (const address of this.lists.get(`${which} ${pubkey}`)?.tags.filter((t) => t[0] === 'a' || t[0] === 'p').map((t) => t[1]) || []) out.add(address);
+		for (const pubkey of this.editors) for (const address of this.lists.get(`${which} ${pubkey}`)?.tags.filter((t) => t[0] === 'a' || t[0] === 'p' || t[0] === 'e' || (t[0] === 'x' && t[1] === CHAT)).map((t) => t[1]) || []) out.add(address);
 		return out;
 	}
 
@@ -260,22 +356,39 @@ export class Songs {
 		return this.newest().filter((s) => s.pubkey !== pubkey && keys.has(s.from)).map((s) => ({ song: s, of: keys.get(s.from), at: s.at }));
 	}
 
-	// Everything as the kept copy has it.
+	// What was said, oldest first. `muted` are people this listener does not want to hear.
+	said(muted = new Set()) {
+		const hidden = this.listed(HIDDEN);
+		const lately = new Map();
+		return [...this.messages.values()]
+			.filter((m) => !hidden.has(m.id) && !hidden.has(m.pubkey) && !muted.has(m.pubkey))
+			.sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))
+			.filter((m) => {
+				const times = (lately.get(m.pubkey) || []).filter((at) => at > m.at - 60);
+				if (times.length >= PER_MINUTE) return false;
+				lately.set(m.pubkey, [...times, m.at]);
+				return true;
+			})
+			.slice(-MESSAGES_KEPT);
+	}
+
+	// Everything as the kept copy has it. What was said in the chat is not kept.
 	pack() {
 		const lists = [...this.lists.values()];
 		const people = new Set([...this.songs.values()].map((s) => s.pubkey));
 		return {
 			songs: [...this.songs.values()].sort((a, b) => b.at - a.at).map((s) => s.event),
 			lists,
+			profiles: [...this.profiles.values()].map((p) => p.event).sort((a, b) => b.created_at - a.created_at).slice(0, PROFILES_KEPT),
 			names: Object.fromEntries([...this.names].filter(([who]) => people.has(who)).sort().map(([who, { name, at }]) => [who, [name, at]])),
 			likes: Object.fromEntries([...this.likes].filter(([a, all]) => all.size && this.byAddress.has(a)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([a, all]) => [a, Object.fromEntries([...all].sort())])),
 			gone: Object.fromEntries([...this.gone].filter(([a]) => a.includes(':')).sort()),
 		};
 	}
 
-	unpack({ songs = [], lists = [], names = {}, likes = {}, gone = {} }) {
+	unpack({ songs = [], lists = [], profiles = [], names = {}, likes = {}, gone = {} }) {
 		for (const [a, at] of Object.entries(gone)) this.gone.set(a, Math.max(at, this.gone.get(a) || 0));
-		for (const event of [...songs, ...lists]) this.take(event);
+		for (const event of [...songs, ...lists, ...profiles]) this.take(event);
 		for (const [who, [name, at]] of Object.entries(names)) if ((this.names.get(who)?.at || 0) < at) this.names.set(who, { name, at });
 		for (const [a, all] of Object.entries(likes)) for (const [who, id] of Object.entries(all)) this.takeLike(a, who, id);
 		this.changed();

@@ -19,7 +19,7 @@ test('the copy takes what is new, keeps what relays forget, and settles', async 
 	const editors = [publicKey(editor)];
 	const song = async (i) => signEvent({ ...songDraft({ topic, mark: `s${100 + i}`, payload: `g10.3.dx.${i}aaaa`, title: `n ${i}`, name: 'ana' }), created_at: now - i }, ana);
 	for (let i = 0; i < 20; i++) relay.events.push(await song(i));
-	relay.events.push(await signEvent({ kind: KIND.profile, content: '{"name":"ana w"}' }, ana), await signEvent({ kind: KIND.list, tags: [['d', PICKS], ['a', `${KIND.song}:${publicKey(ana)}:s105`]] }, editor), { ...(await song(99)), content: 'forged' });
+	relay.events.push(await signEvent({ kind: KIND.name, content: '{"name":"ana w"}' }, ana), await signEvent({ kind: KIND.list, tags: [['d', PICKS], ['a', `${KIND.song}:${publicKey(ana)}:s105`]] }, editor), { ...(await song(99)), content: 'forged' });
 	const first = await collect({ relays, topic, editors, copy: null });
 	assert.equal(first.pack.songs.length, 20);
 	assert.ok(first.changed);

@@ -2,7 +2,8 @@
 
 import { h, LiveWeb, describe, modal, toast, iconEl } from '../studio.js';
 import { PICKS, HIDDEN, TITLE_LENGTH, clean } from '../songs.js';
-import { icon, button, link, person, compOf, ago } from './parts.js';
+import { icon, button, link, person, cover, ownCover, compOf, ago, fill } from './parts.js';
+import { makeArt } from './pick.js';
 
 let web = null;
 
@@ -48,6 +49,7 @@ export class SongView {
 			h('div', { class: 'sheet' },
 				this.face,
 				h('div', { class: 'side' },
+					cover(song, 120),
 					h('h1', {}, song.title),
 					this.by,
 					this.about,
@@ -85,14 +87,14 @@ export class SongView {
 		this.was = on;
 		page.mark(this.heart, song);
 		this.heart.lastChild.textContent = songs.likesOf(song) || 'like';
-		this.by.replaceChildren(person(page, song.pubkey, song), h('span', { class: 'muted' }, ago(song.at)));
+		this.by.replaceChildren(person(page, song.pubkey, song, { size: 26 }), h('span', { class: 'muted' }, ago(song.at)));
 		// The way back: what it was made from, and that from.
 		const roots = songs.rootsOf(song);
 		this.from.replaceChildren(...(roots.length ? [h('span', { class: 'muted' }, 'from'), ...roots.map((s) => h('div', {}, link(page, { song: s.key }, { class: 'title' }, s.title), person(page, s.pubkey, s)))] : []));
 		const versions = songs.remixesOf(song.key);
 		this.head.textContent = versions.length ? 'remixes' : '';
 		const tiles = versions.map((s) => page.tile(s, this.playlist, {}));
-		if (tiles.length !== this.versions.children.length || tiles.some((t, i) => this.versions.children[i] !== t)) this.versions.replaceChildren(...tiles);
+		fill(this.versions, tiles);
 		this.updateTools(song);
 	}
 
@@ -103,15 +105,27 @@ export class SongView {
 		const mine = song.pubkey === me.pubkey;
 		const picked = songs.listed(PICKS).has(song.address);
 		const hidden = songs.listed(HIDDEN);
-		const key = [mine, net.isEditor, picked, hidden.has(song.address), hidden.has(song.pubkey)].join();
+		const pinned = mine && net.profile(me.pubkey).pin === song.key;
+		const key = [mine, pinned, net.isEditor, picked, hidden.has(song.address), hidden.has(song.pubkey)].join();
 		if (key === this.toolsOf) return;
 		this.toolsOf = key;
-		const list = (which, address) => () => net.list(which, address).catch(() => toast('no answer from the network — try again'));
+		const list = (which, tag, value) => () => net.list(which, tag, value).catch(() => toast('no answer from the network — try again'));
 		this.tools.replaceChildren(
-			...(mine ? [button('draw', 'rename', () => this.rename(song), { class: 'btn small' }), button('trash', 'remove', () => this.remove(song), { class: 'btn small' })] : []),
-			...(net.isEditor ? [button('pick', picked ? 'picked' : 'pick', list(PICKS, song.address), { class: `btn small ${picked ? 'on' : ''}` })] : []),
-			...(net.isEditor && !mine ? [button(null, hidden.has(song.address) ? 'hidden' : 'hide', list(HIDDEN, song.address), { class: `btn small ${hidden.has(song.address) ? 'on' : ''}` }), button(null, hidden.has(song.pubkey) ? 'person hidden' : 'hide person', list(HIDDEN, song.pubkey), { class: `btn small ${hidden.has(song.pubkey) ? 'on' : ''}` })] : []),
+			...(mine ? [button('picture', 'cover', () => this.recover(song), { class: 'btn small' }), button('draw', 'rename', () => this.rename(song), { class: 'btn small' }), button('pin', pinned ? 'pinned' : 'pin', () => net.introduce({ pin: pinned ? null : song.key }).catch(() => toast('no answer from the network — try again')), { class: `btn small ${pinned ? 'on' : ''}`, title: 'first on your page' }), button('trash', 'remove', () => this.remove(song), { class: 'btn small' })] : []),
+			...(net.isEditor ? [button('pick', picked ? 'picked' : 'pick', list(PICKS, 'a', song.address), { class: `btn small ${picked ? 'on' : ''}` })] : []),
+			...(net.isEditor && !mine ? [button(null, hidden.has(song.address) ? 'hidden' : 'hide', list(HIDDEN, 'a', song.address), { class: `btn small ${hidden.has(song.address) ? 'on' : ''}` }), button(null, hidden.has(song.pubkey) ? 'person hidden' : 'hide person', list(HIDDEN, 'p', song.pubkey), { class: `btn small ${hidden.has(song.pubkey) ? 'on' : ''}` })] : []),
 		);
+	}
+
+	// The same song, with something about it changed.
+	again(song, more) {
+		const parent = this.page.songs.get(song.from);
+		return this.page.net.publish({ payload: song.payload, title: song.title, art: song.art, name: this.page.me.name || song.name, from: song.from && { key: song.from, pubkey: parent?.pubkey || '' }, mark: song.key.split('-')[0], first: song.at, ...more });
+	}
+
+	async recover(song) {
+		const code = await makeArt({ code: song.art, otherwise: (kit) => ownCover(kit, song), format: 'cover' });
+		if (code && code !== song.art) await this.again(song, { art: code }).catch(() => toast('no answer from the network — try again'));
 	}
 
 	rename(song) {
@@ -119,9 +133,8 @@ export class SongView {
 		const save = async () => {
 			const title = clean(input.value, TITLE_LENGTH);
 			if (!title) return input.focus();
-			const parent = this.page.songs.get(song.from);
 			try {
-				await this.page.net.publish({ payload: song.payload, title, name: this.page.me.name || song.name, from: song.from && { key: song.from, pubkey: parent?.pubkey || '' }, mark: song.key.split('-')[0], first: song.at });
+				await this.again(song, { title });
 				box.close();
 			} catch {
 				toast('no answer from the network — try again');

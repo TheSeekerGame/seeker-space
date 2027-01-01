@@ -1,7 +1,8 @@
 // The small things every view is put together from.
 
 import { h, svg, iconEl } from '../studio.js';
-import { readSong, drawCover } from '../studio.js';
+import { readSong } from '../studio.js';
+import { art } from '../art.js';
 import { EDITORS } from '../config.js';
 
 const line = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -11,6 +12,11 @@ const ICONS = {
 	remix: line('<circle cx="6" cy="5.500" r="2.200"/><circle cx="6" cy="18.500" r="2.200"/><circle cx="18" cy="9" r="2.200"/><path d="M6 7.700v8.600M18 11.200c0 3.800-6 3.300-10.400 5.800"/>'),
 	next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.500v13l9.500-6.500z" fill="currentColor"/><path d="M18 5.500v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
 	person: line('<circle cx="12" cy="8.500" r="3.800"/><path d="M4.800 20c.8-3.800 3.700-5.800 7.200-5.800s6.400 2 7.200 5.800"/>'),
+	talk: line('<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 0 1 4 13.500z"/>'),
+	note: line('<path d="M9.500 17.500V5.500l9-2v12"/><circle cx="7" cy="17.500" r="2.500"/><circle cx="16" cy="15.500" r="2.500"/>'),
+	send: line('<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>'),
+	picture: line('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9.500" r="1.600"/><path d="m5 18 5-5 3 3 2.500-2.500L19 17"/>'),
+	pin: line('<path d="M9 4h6l-.8 6 3.300 3.500h-11L9.800 10z"/><path d="M12 13.500V20"/>'),
 	pick: line('<path d="m12 3.500 2.500 5.600 6 .6-4.500 4.100 1.300 6L12 16.700l-5.300 3.100 1.300-6L3.500 9.700l6-.6z"/>'),
 };
 
@@ -44,7 +50,7 @@ export function compOf(song) {
 	return comps.get(song.payload);
 }
 
-// Draws covers as they come into sight.
+// Draws pictures as they come into sight.
 const sight = new IntersectionObserver(
 	(entries) => {
 		for (const { target, isIntersecting } of entries) {
@@ -56,22 +62,53 @@ const sight = new IntersectionObserver(
 	{ rootMargin: '300px' },
 );
 
-export function cover(song, size, { unreadable } = {}) {
-	const canvas = h('canvas', { class: 'cover', width: 1, height: 1, 'aria-hidden': 'true' });
-	canvas.paint = () =>
-		compOf(song).then(
-			(comp) => drawCover(canvas, comp, Math.round(size * Math.min(2, devicePixelRatio || 1))),
-			() => unreadable?.(),
-		);
+const sharp = () => Math.min(2, devicePixelRatio || 1);
+
+// A canvas with a picture in it: the one written down in `code`, or whatever `otherwise`
+// gives where there is none. `width` and `height` are as it is seen.
+export function picture(code, otherwise, width, height = width, className = '') {
+	const canvas = h('canvas', { class: `picture ${className}`, width: 1, height: 1, 'aria-hidden': 'true' });
+	canvas.paint = async () => {
+		const kit = await art;
+		if (!kit) return;
+		const look = (code && kit.readArt(code)) || (await otherwise(kit));
+		if (look) await kit.drawArt(canvas, look, { width, height, dpr: sharp() });
+		canvas.classList.add('drawn');
+	};
 	sight.observe(canvas);
 	return canvas;
 }
 
-// Someone's name, with the number they have for supporting this.
-export function person(page, pubkey, song = null) {
-	const number = page.net.supporters[pubkey]?.n;
+// How fast a kind of music feels, for the picture of a song nobody has chosen one for.
+const PACE = { ambient: 'slow', deep: 'slow', cinematic: 'slow', chime: 'slow', dnb: 'fast', neuro: 'fast', breakcore: 'fast', pulse: 'fast' };
+export const ownCover = async (kit, song) => kit.artFor(song.payload, { format: 'cover', pace: PACE[(await compOf(song)).style] || 'steady' });
+
+export function cover(song, size, { unreadable } = {}) {
+	if (unreadable) compOf(song).catch(unreadable);
+	return picture(song.art, (kit) => ownCover(kit, song).catch(() => null), size, size, 'cover');
+}
+
+// Someone's picture, round; with a ring of light for supporters.
+export function face(page, pubkey, size, profile = page.net.profile(pubkey), number = page.net.supporters[pubkey]?.n) {
+	return h('span', { class: `pic ${number ? 'ringed' : ''}`, style: { '--size': `${size}px` } }, picture(profile.face, (kit) => kit.artFor(pubkey, { format: 'face' }), size));
+}
+
+export const banner = (page, pubkey, profile = page.net.profile(pubkey)) => picture(profile.banner, (kit) => kit.artFor(pubkey, { format: 'banner' }), 1480, 300, 'banner-picture');
+
+// What anything that shows someone has to follow.
+export const known = (page, pubkey, song = null) => [page.songs.nameOf(pubkey, song), page.songs.profiles.get(pubkey)?.at, page.net.supporters[pubkey]?.n].join();
+
+export const numberMark = (number) => (number ? h('small', { class: 'number', title: `supporter ${number}` }, `№${number}`) : null);
+
+// Someone's name, with the number they have for supporting this. `size` is for their picture.
+export function person(page, pubkey, song = null, { size = 0 } = {}) {
 	// Anyone can take any name; only an editor has the star.
-	return link(page, { by: pubkey }, { class: 'person' }, page.songs.nameOf(pubkey, song), EDITORS.includes(pubkey) ? h('small', { class: 'number', title: 'picks the songs' }, '✦') : null, number ? h('small', { class: 'number', title: `supporter ${number}` }, `№${number}`) : null);
+	return link(page, { by: pubkey }, { class: 'person' }, size ? face(page, pubkey, size) : null, h('span', {}, page.songs.nameOf(pubkey, song)), EDITORS.includes(pubkey) ? h('small', { class: 'number', title: 'picks the songs' }, '✦') : null, numberMark(page.net.supporters[pubkey]?.n));
+}
+
+// Puts elements into a place, moving only what has moved.
+export function fill(place, list) {
+	if (list.length !== place.children.length || list.some((el, i) => place.children[i] !== el)) place.replaceChildren(...list);
 }
 
 const many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
@@ -102,10 +139,10 @@ export class Tile {
 		}
 		const likes = page.songs.likesOf(song);
 		const remixes = page.songs.remixesOf(song.key).length;
-		const key = [likes, remixes, more, page.songs.nameOf(song.pubkey, song), page.net.supporters[song.pubkey]?.n].join();
+		const key = [likes, remixes, more, known(page, song.pubkey, song)].join();
 		if (key === this.key) return this.el;
 		this.key = key;
-		this.who.replaceChildren(person(page, song.pubkey, song));
+		this.who.replaceChildren(person(page, song.pubkey, song, { size: 18 }));
 		this.more.replaceChildren(...(more ? [link(page, { by: song.pubkey }, { title: `${many(more, 'more song')} by them` }, `+${more}`)] : []));
 		this.counts.replaceChildren(...[likes ? h('span', { title: many(likes, 'like') }, icon('heart'), likes) : null, remixes ? h('span', { title: many(remixes, 'remix', 'remixes') }, icon('remix'), remixes) : null].filter(Boolean));
 		return this.el;

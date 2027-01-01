@@ -52,6 +52,17 @@ export class Me {
 		this.save({ seen: at });
 	}
 
+	// People whose messages are not shown here.
+	get muted() {
+		return new Set(this.saved.muted || []);
+	}
+
+	mute(pubkey) {
+		const muted = this.muted;
+		if (!muted.delete(pubkey)) muted.add(pubkey);
+		this.save({ muted: [...muted].slice(-500) });
+	}
+
 	get claimed() {
 		return this.saved.claimed || false;
 	}

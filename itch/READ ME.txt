@@ -15,7 +15,8 @@ GET YOUR SUPPORTER NUMBER
 
 3. Paste the address and press "get my number".
 
-The number shows up next to your name, usually within an hour.
+The number shows up next to your name, usually within an hour, with a ring
+of light around your picture and a background that moves.
 
 Keep the address to yourself: it holds one number. If you move to another
 browser or lose your key, paste it there again and the number moves with you.

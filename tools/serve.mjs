@@ -3,7 +3,7 @@
 //
 //   npm start            http://127.0.0.1:8480/playfield/?topic=playfield&relays=ws://127.0.0.1:8481
 //
-// The studio is looked for beside this folder (git clone …/seeker-audio).
+// The studio and SEEKER ART are looked for beside this folder.
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -13,7 +13,9 @@ import { fileURLToPath } from 'node:url';
 import { startRelay } from './relay.mjs';
 
 const here = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const studio = ['seeker-audio', 'SeekerAudio'].map((n) => resolve(here, '..', n)).find(existsSync);
+const beside = (...names) => names.map((n) => resolve(here, '..', n)).find(existsSync);
+const art = process.env.SEEKER_ART || beside('seeker-art');
+const studio = beside('seeker-audio', 'SeekerAudio');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 
 export function startSite(port = 0) {
@@ -21,7 +23,7 @@ export function startSite(port = 0) {
 		try {
 			const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
 			const [, site, ...rest] = path.split('/');
-			const root = site === 'playfield' ? here : site === 'seeker-audio' ? studio : null;
+			const root = site === 'playfield' ? here : site === 'seeker-audio' ? studio : site === 'seeker-art' ? art : null;
 			if (!root || rest.some((p) => p.startsWith('.'))) throw new Error('not here');
 			let file = join(root, ...rest);
 			if ((await stat(file)).isDirectory()) file = join(file, 'index.html');

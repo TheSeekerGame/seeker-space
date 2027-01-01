@@ -12,9 +12,11 @@ There is no server and no account.
 
 - **Songs are [Nostr](https://github.com/nostr-protocol/nips) events**, signed in your browser with a key made the first time you publish, and sent to several public relays. Likes, names, and removals are events too.
 - **The repository keeps a copy.** A [workflow](.github/workflows/site.yml) collects new songs into [data/songs.json](data/songs.json) a few times an hour. The page opens with that, then listens to the relays for anything newer. A song stays even if every relay drops it.
-- **Sound, covers, and videos** come from the studio, through one file made for other pages: [`v2/js/embed.js`](https://github.com/TheSeekerGame/seeker-audio/blob/main/v2/js/embed.js).
+- **Sound and videos** come from the studio, through one file made for other pages: [`v2/js/embed.js`](https://github.com/TheSeekerGame/seeker-audio/blob/main/v2/js/embed.js).
+- **Pictures** come from [SEEKER ART](https://github.com/TheSeekerGame/seeker-art) in the same way. A cover, a profile picture, and a background are a few characters each, and your device draws them, so nothing is uploaded.
+- **The chat** is on the relays only and is not kept here. Links stay out of it, except to songs. Editors can hide a message or a person, or close the chat; anyone can mute anyone for themselves.
 - **Picks** are a list signed by the editors in [js/config.js](js/config.js). They cannot be bought.
-- **Supporter numbers** go to whoever [donated](https://c12hz.itch.io/donation) and pasted their download link. Nothing is locked behind them. The link is encrypted in the browser, so that only the workflow can read it, and checked with itch.io.
+- **Supporter numbers** go to whoever [donated](https://c12hz.itch.io/donation) and pasted their download link, with a ring around their picture and a background that moves. Nothing is locked behind them. The link is encrypted in the browser, so that only the workflow can read it, and checked with itch.io.
 
 ### The song event
 
@@ -28,7 +30,10 @@ Kind `30078`, one per song, replaced when it is renamed:
 | `song` | the song itself, as in a SEEKER AUDIO link (`?s=…`) |
 | `from` | what it was made from: `<d>-<first 8 of the key>`, as in the address of its page |
 | `published_at` | when it first appeared |
+| `art` | its cover, as a SEEKER ART code; without one it gets a cover of its own |
 | `license` | `CC-BY-4.0` |
+
+A profile is also kind `30078`, with `d` `playfield-profile`, `t` `playfield-profile`, and `name`, `about`, `link`, `face`, `banner`, and `pin` (the song that comes first). A chat message is kind `9` with `t` `playfield`, and `q` for a song that goes along.
 
 Any Nostr client can read and write these. What is not valid is ignored.
 
@@ -36,6 +41,7 @@ Any Nostr client can read and write these. What is not valid is ignored.
 
 ```
 git clone https://github.com/TheSeekerGame/seeker-audio
+git clone https://github.com/TheSeekerGame/seeker-art
 git clone https://github.com/TheSeekerGame/playfield
 cd playfield
 npm start

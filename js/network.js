@@ -4,7 +4,7 @@
 import { RELAYS, TOPIC, EDITORS, CLAIM_KEY } from './config.js';
 import { Relays } from './nostr/relays.js';
 import { isTrue } from './nostr/event.js';
-import { Songs, KIND, PICKS, HIDDEN, songDraft } from './songs.js';
+import { Songs, KIND, PICKS, HIDDEN, CHAT, songDraft, profileDraft, messageDraft } from './songs.js';
 import { seal, CLAIM_MARK } from './claim.js';
 
 // Looks this much further back than the copy: a relay may have been slow to tell.
@@ -19,6 +19,7 @@ export class Network {
 		this.settled = false;
 		this.line = Promise.resolve();
 		this.known = new Set();
+		this.tagged = new Map();
 	}
 
 	async open() {
@@ -34,7 +35,9 @@ export class Network {
 		this.relays.listen(
 			[
 				{ kinds: [KIND.song], '#t': [TOPIC], ...since, limit: 500 },
+				{ kinds: [KIND.song], '#t': [`${TOPIC}-profile`], ...since, limit: 500 },
 				{ kinds: [KIND.like, KIND.gone], '#t': [TOPIC], ...since, limit: 2000 },
+				{ kinds: [KIND.message], '#t': [TOPIC], limit: 200 },
 				...(EDITORS.length ? [{ kinds: [KIND.list], authors: EDITORS, '#d': [PICKS, HIDDEN] }] : []),
 			],
 			{ onEvent: (e) => this.hear(e), onDone: () => this.line.then(() => this.settle()) },
@@ -72,8 +75,8 @@ export class Network {
 		return event;
 	}
 
-	async publish({ payload, title, name, from, mark, first }) {
-		const event = await this.say(songDraft({ topic: TOPIC, payload, title, name, from, mark, first, link: location.origin + location.pathname }));
+	async publish({ payload, title, name, art, from, mark, first }) {
+		const event = await this.say(songDraft({ topic: TOPIC, payload, title, name, art, from, mark, first, link: location.origin + location.pathname }));
 		this.me.keep(event);
 		this.songs.take(event);
 		return this.songs.byAddress.get(`${KIND.song}:${event.pubkey}:${event.tags[0][1]}`);
@@ -93,18 +96,40 @@ export class Network {
 		this.songs.take(event);
 	}
 
-	// A new name goes on everything said with this key. What an extension keeps has one.
-	async rename(name) {
-		this.me.name = name;
-		if (!this.me.pubkey || this.me.extension || !this.me.name) return;
-		this.songs.take(await this.say({ kind: KIND.profile, content: JSON.stringify({ name: this.me.name }) }));
+	// What is known of someone, as they wrote it.
+	profile(pubkey) {
+		const { name = '', about = '', link = '', face = null, banner = null, pin = null } = this.songs.profiles.get(pubkey) || {};
+		return { name, about, link, face, banner, pin };
 	}
 
-	// For editors: puts a song, or a person, on a list, or takes it off.
-	async list(which, address) {
-		const have = [...this.songs.listed(which)];
-		const next = have.includes(address) ? have.filter((a) => a !== address) : [address, ...have];
-		this.songs.take(await this.say({ kind: KIND.list, tags: [['d', which], ['title', which === PICKS ? 'picks' : 'hidden'], ['t', TOPIC], ...next.map((a) => [a.includes(':') ? 'a' : 'p', a])] }));
+	// Changes some of what you say of yourself. The name goes on everything said with this key.
+	async introduce(more) {
+		this.me.begin();
+		const now = this.profile(this.me.pubkey);
+		const event = await this.say(profileDraft({ topic: TOPIC, ...now, name: now.name || this.me.name, ...more }));
+		this.me.keep(event);
+		this.songs.take(event);
+		const { name } = this.profile(this.me.pubkey);
+		if (name) this.me.name = name;
+	}
+
+	async tell({ text, song }) {
+		const link = song ? `${location.origin}${location.pathname}?song=${song.key}` : '';
+		this.songs.take(await this.say(messageDraft({ topic: TOPIC, text, song, link, name: this.me.name })));
+	}
+
+	async untell(message) {
+		this.songs.take(await this.say({ kind: KIND.gone, tags: [['e', message.id], ['k', String(KIND.message)], ['t', TOPIC]] }));
+	}
+
+	// For editors: puts something on a list, or takes it off. `tag` says what it is: a song
+	// (a), a person (p), a message (e), or the chat as a whole (x).
+	async list(which, tag, value) {
+		const have = this.songs.listed(which);
+		const tagFor = (v) => (v === value ? tag : v.includes(':') ? 'a' : v === CHAT ? 'x' : this.tagged.get(v) || (this.songs.messages.has(v) ? 'e' : 'p'));
+		for (const event of this.songs.lists.values()) for (const [t, v] of event.tags) if (t === 'e' || t === 'p') this.tagged.set(v, t);
+		const next = have.has(value) ? [...have].filter((v) => v !== value) : [value, ...have];
+		this.songs.take(await this.say({ kind: KIND.list, tags: [['d', which], ['title', which === PICKS ? 'picks' : 'hidden'], ['t', TOPIC], ...next.map((v) => [tagFor(v), v])] }));
 	}
 
 	get takesClaims() {

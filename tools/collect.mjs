@@ -55,6 +55,7 @@ export async function collect({ relays, topic, editors, copy }) {
 	const events = (
 		await Promise.all([
 			askAll(relays, { kinds: [KIND.song], '#t': [topic], ...since }),
+			askAll(relays, { kinds: [KIND.song], '#t': [`${topic}-profile`], ...since }),
 			askAll(relays, { kinds: [KIND.like, KIND.gone], '#t': [topic], ...since }),
 			editors.length ? relays.ask([{ kinds: [KIND.list], authors: editors, '#d': [PICKS, HIDDEN] }]) : [],
 		])
@@ -64,7 +65,7 @@ export async function collect({ relays, topic, editors, copy }) {
 	for (const event of events.sort((a, b) => a.created_at - b.created_at)) if (!have.has(event.id) && (await isTrue(event)) && songs.take(event)) taken++;
 	// What people call themselves elsewhere on Nostr, if they do.
 	const people = [...new Set([...songs.songs.values()].map((s) => s.pubkey))];
-	for (let i = 0; i < people.length; i += 200) for (const event of await relays.ask([{ kinds: [KIND.profile], authors: people.slice(i, i + 200) }])) if (await isTrue(event)) songs.take(event);
+	for (let i = 0; i < people.length; i += 200) for (const event of await relays.ask([{ kinds: [KIND.name], authors: people.slice(i, i + 200) }])) if (await isTrue(event)) songs.take(event);
 	trim(songs);
 	const now = { topic, ...songs.pack() };
 	return { changed: JSON.stringify(now) !== before || !pack.songs, taken, pack: { at: Math.floor(Date.now() / 1000), ...now } };

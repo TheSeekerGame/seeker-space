@@ -12,6 +12,7 @@
 	--font: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 	--ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 	--side: max(18px, env(safe-area-inset-left));
+	--stream: 340px;
 	color-scheme: dark;
 }
 
@@ -201,8 +202,17 @@ p a {
 	letter-spacing: 0.32em;
 }
 
-.you {
+.you,
+.talk {
 	position: relative;
+}
+
+.you .pic {
+	--size: 32px;
+}
+
+.support {
+	gap: 8px;
 }
 
 .dot {
@@ -361,10 +371,6 @@ p a {
 	border-color: var(--white);
 }
 
-.tile.on .cover {
-	animation: turn 24s linear infinite;
-}
-
 .tile.waiting .glyph {
 	animation: breathe 1s ease-in-out infinite;
 }
@@ -411,11 +417,13 @@ p a {
 	color: var(--muted);
 }
 
+.under {
+	margin-top: 5px;
+}
+
 .under > :first-child {
+	display: flex;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .more a {
@@ -504,18 +512,24 @@ p a {
 	gap: 12px;
 }
 
+.side > .cover {
+	width: 120px;
+	border-radius: 14px;
+}
+
 .side h1 {
 	font-size: 26px;
 	line-height: 1.25;
 	overflow-wrap: anywhere;
 }
 
-.by {
+.side .by {
 	display: flex;
+	align-items: center;
 	gap: 12px;
 }
 
-.by .person {
+.side .by .person {
 	color: var(--text);
 }
 
@@ -556,32 +570,219 @@ p a {
 	color: var(--muted);
 }
 
-/* ---------- someone ---------- */
+/* ---------- people ---------- */
 
-.head {
+.picture {
+	display: block;
+	width: 100%;
+	opacity: 0;
+	transition: opacity 0.4s;
+}
+
+.picture.drawn {
+	opacity: 1;
+}
+
+.pic {
+	position: relative;
+	display: inline-block;
+	flex: none;
+	width: var(--size);
+	height: var(--size);
+	border-radius: 50%;
+	background: #0d0d10;
+}
+
+.pic .picture {
+	aspect-ratio: 1;
+	border-radius: 50%;
+}
+
+/* For supporters: a thin light that goes around. */
+.pic.ringed::before {
+	content: '';
+	position: absolute;
+	inset: max(-5px, calc(var(--size) * -0.055));
+	border-radius: 50%;
+	padding: max(1px, calc(var(--size) * 0.018));
+	background: conic-gradient(#fff, #ffffff30 30%, #fff 50%, #ffffff30 80%, #fff);
+	-webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+	mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+	filter: drop-shadow(0 0 calc(var(--size) * 0.05) #ffffffa0);
+	animation: turn 14s linear infinite;
+}
+
+.person {
+	display: inline-flex;
+	align-items: center;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.person > span:not(.pic) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.person > .pic {
+	margin-right: 7px;
+}
+
+.card {
+	position: relative;
+	width: 100%;
+	overflow: hidden;
+	border: 1px solid var(--line);
+	border-radius: 24px;
+	container-type: inline-size;
+}
+
+.card .sky {
+	position: absolute;
+	inset: 0;
+	-webkit-mask: linear-gradient(to top, #0000, #000 62%);
+	mask: linear-gradient(to top, #0000, #000 62%);
+}
+
+.card .sky .picture {
+	height: 100%;
+	object-fit: cover;
+}
+
+.card.ringed .sky .picture.drawn {
+	animation: drift 46s ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+	from {
+		transform: scale(1.14) translate(-3%, 2%);
+	}
+
+	to {
+		transform: scale(1.14) translate(3%, -2%);
+	}
+}
+
+.card .who {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	gap: 26px;
+	min-height: 330px;
+	padding: 28px;
+}
+
+.card .said {
+	min-width: 0;
 	display: grid;
-	gap: 6px;
-	justify-items: start;
-	padding: 18px 0 26px;
+	gap: 8px;
+	text-shadow: 0 1px 14px #000, 0 0 3px #000;
 }
 
-.head h1,
-.head .name {
+.card h1 {
+	font-size: 30px;
+	line-height: 1.2;
+	overflow-wrap: anywhere;
+}
+
+.card h1 .number {
+	margin-left: 12px;
+	font-size: 14px;
+	vertical-align: middle;
+}
+
+.card p {
+	max-width: 64ch;
+	font-weight: 400;
+	overflow-wrap: anywhere;
+}
+
+.card .muted {
+	color: var(--text-2);
+}
+
+.card .out {
+	margin-left: 14px;
+}
+
+.card .doors {
+	margin: 8px 0 0;
+	text-shadow: none;
+}
+
+.card .btn:not(.primary, .on) {
+	background: #0009;
+}
+
+@container (max-width: 560px) {
+	.card .who {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 16px;
+		min-height: 300px;
+		padding: 18px;
+	}
+
+	.card h1 {
+		font-size: 24px;
+	}
+}
+
+.someone .head {
+	margin: 4px 0 30px;
+}
+
+.someone h2.over {
+	margin: 44px 0 14px;
+	font-size: 12px;
+	color: var(--muted);
+}
+
+.someone h2.over:empty {
+	display: none;
+}
+
+@media (min-width: 900px) {
+	.someone .tile.first {
+		grid-column: span 2;
+		grid-row: span 2;
+	}
+
+	.someone .tile.first .title {
+		font-size: 16px;
+	}
+}
+
+.supporters h1 {
+	margin: 18px 0 30px;
 	font-size: 26px;
-	line-height: 1.3;
 }
 
-.head .name {
-	width: min(100%, 24ch);
-	padding: 0;
-	border: 0;
-	border-bottom: 1px solid var(--line-2);
-	background: none;
-	outline: none;
+.people {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 30px 26px;
 }
 
-.head .name:focus {
-	border-color: var(--text-2);
+.people .one {
+	display: grid;
+	justify-items: center;
+	gap: 12px;
+	width: 108px;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+.people .number {
+	margin: -8px 0 0;
+}
+
+.free {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin-top: 34px;
 }
 
 .news {
@@ -602,6 +803,240 @@ p a {
 
 .news .muted {
 	margin-left: 10px;
+}
+
+/* ---------- what goes on ---------- */
+
+.stream {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 30;
+	display: none;
+	flex-direction: column;
+	width: var(--stream);
+	border-left: 1px solid var(--line);
+	background: #000;
+}
+
+.with-stream .stream {
+	display: flex;
+}
+
+.stream header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 16px 14px 12px 18px;
+}
+
+.stream header b {
+	margin-right: auto;
+	font-weight: 500;
+	color: var(--muted);
+}
+
+.lines {
+	flex: 1;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding: 6px 18px 18px;
+	scrollbar-width: thin;
+	scrollbar-color: var(--line-2) transparent;
+}
+
+.lines > :first-child {
+	margin-top: auto;
+}
+
+.line-of {
+	display: flex;
+	gap: 11px;
+	min-width: 0;
+}
+
+.line-of > div {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	gap: 7px;
+}
+
+.line-of .by {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0 7px;
+	color: var(--muted);
+	font-weight: 400;
+}
+
+.line-of .by .person {
+	color: var(--text);
+}
+
+.line-of .by .title {
+	text-decoration: none;
+	color: var(--text-2);
+}
+
+.line-of time {
+	margin-left: auto;
+	font-size: 10px;
+	line-height: 17px;
+	color: #5b5b65;
+}
+
+.line-of .text {
+	margin-top: -4px;
+	font-weight: 400;
+	line-height: 1.55;
+	color: var(--text);
+	overflow-wrap: anywhere;
+}
+
+.line-of .act {
+	display: none;
+	color: var(--muted);
+}
+
+.line-of .act svg {
+	width: 12px;
+	height: 12px;
+	vertical-align: middle;
+}
+
+.line-of:hover .act,
+.line-of .act:focus-visible {
+	display: block;
+}
+
+@media (hover: none) {
+	.line-of .act {
+		display: block;
+	}
+}
+
+.little {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+	min-width: 0;
+	padding: 6px;
+	border: 1px solid var(--line);
+	border-radius: 14px;
+}
+
+.little .face {
+	width: 44px;
+	flex: none;
+	border-radius: 9px;
+}
+
+.little .glyph svg {
+	width: 12px;
+	height: 12px;
+	padding: 8px;
+}
+
+.little.on .glyph {
+	opacity: 1;
+}
+
+.little > div {
+	min-width: 0;
+	display: grid;
+}
+
+.stream form {
+	display: grid;
+	gap: 8px;
+	padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+	border-top: 1px solid var(--line);
+}
+
+.stream form .row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.stream input {
+	flex: 1;
+	width: 100%;
+	min-width: 0;
+	height: 34px;
+	padding: 0 13px;
+	border: 1px solid var(--line-2);
+	border-radius: 999px;
+	background: none;
+	outline: none;
+}
+
+.stream input:focus {
+	border-color: var(--text-2);
+}
+
+.stream .btn.small.icon {
+	width: 30px;
+	height: 30px;
+}
+
+.stream > .muted {
+	padding: 16px 18px;
+	border-top: 1px solid var(--line);
+}
+
+.chip {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	padding: 0 4px;
+	color: var(--text-2);
+}
+
+.chip svg {
+	display: block;
+	width: 14px;
+	height: 14px;
+	flex: none;
+}
+
+@media (min-width: 1100px) {
+	.with-stream #app {
+		margin-right: var(--stream);
+		max-width: none;
+	}
+
+	.with-stream .bar {
+		left: calc((100% - var(--stream)) / 2);
+	}
+}
+
+@media (max-width: 1099px) {
+	.stream {
+		left: 0;
+		width: auto;
+		border: 0;
+		padding-top: env(safe-area-inset-top);
+	}
+
+	.with-stream {
+		overflow: hidden;
+	}
+}
+
+@media (min-width: 620px) and (max-width: 1099px) {
+	.stream {
+		left: auto;
+		width: 380px;
+		border-left: 1px solid var(--line);
+	}
 }
 
 /* ---------- dialogs ---------- */
@@ -691,6 +1126,73 @@ p a {
 	display: flex;
 	gap: 8px;
 	align-items: center;
+}
+
+.modal.wide {
+	width: min(640px, 100%);
+}
+
+.modal .card .who {
+	min-height: 210px;
+	padding: 20px;
+	gap: 20px;
+}
+
+.modal .card h1 {
+	font-size: 22px;
+}
+
+.modal .card p {
+	margin: 0;
+}
+
+.editing {
+	display: grid;
+	gap: 10px;
+}
+
+.editing .two {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 22px;
+	margin: 4px 0 6px;
+}
+
+.rolls {
+	display: flex;
+	gap: 6px;
+}
+
+.gifts {
+	display: grid;
+	gap: 7px;
+	margin: 20px 0 18px;
+	padding: 0;
+	list-style: none;
+	color: var(--text-2);
+}
+
+.gifts li::before {
+	content: '—';
+	margin-right: 9px;
+	color: var(--line-3);
+}
+
+.gifts b {
+	font-weight: 500;
+	color: var(--text);
+}
+
+.gifts a {
+	text-decoration: underline;
+	text-decoration-color: var(--line-3);
+	text-underline-offset: 3px;
+}
+
+.look {
+	display: grid;
+	gap: 10px;
+	justify-items: center;
 }
 
 .publish {
@@ -806,8 +1308,22 @@ p a {
 	}
 
 	.brand {
-		font-size: 13px;
-		letter-spacing: 0.2em;
+		font-size: 12px;
+		letter-spacing: 0.14em;
+	}
+
+	.top {
+		gap: 6px;
+	}
+
+	.top .btn span:not(.pic),
+	.top .support span {
+		display: none;
+	}
+
+	.top .support {
+		width: 34px;
+		padding: 0;
 	}
 
 	.grid,
@@ -834,7 +1350,8 @@ p a {
 	}
 
 	/* Anything smaller makes an iPhone zoom in on the field. */
-	.modal input {
+	.modal input,
+	.stream input {
 		font-size: 16px;
 	}
 }

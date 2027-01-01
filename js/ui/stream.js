@@ -1,0 +1,200 @@
+// What goes on here, as one line of things: songs as they come out, remixes, supporters, and
+// what people say. At the side of the page, or over it where there is no room.
+
+import { h, toast, iconEl, modal } from '../studio.js';
+import { MESSAGE_LENGTH, NAME_LENGTH, HIDDEN, CHAT, hasLink } from '../songs.js';
+import { icon, button, link, person, face, known, cover, ago, many } from './parts.js';
+
+const SHOWN = 120;
+const SONGS_SHOWN = 60;
+const PLACE = 'playfield.stream';
+// Songs someone puts out within this long of each other are told of as one.
+const TOGETHER_S = 6 * 3600;
+const wide = matchMedia('(min-width: 1100px)');
+
+const remember = (what) => {
+	try {
+		if (what) localStorage.setItem(PLACE, JSON.stringify(what));
+		return JSON.parse(localStorage.getItem(PLACE)) || {};
+	} catch {
+		return {};
+	}
+};
+
+export class Stream {
+	constructor(page) {
+		this.page = page;
+		this.saved = remember();
+		this.dot = h('i', { class: 'dot', hidden: true });
+		this.door = h('button', { class: 'btn icon talk', 'aria-label': 'chat', title: 'chat', onclick: () => this.toggle() }, icon('talk'), this.dot);
+		this.lines = h('div', { class: 'lines', role: 'log' });
+		this.rows = new Map();
+		this.chip = h('div', { class: 'chip', hidden: true });
+		this.name = h('input', { class: 'own-name', type: 'text', maxlength: NAME_LENGTH, placeholder: 'your name', 'aria-label': 'your name', autocomplete: 'nickname' });
+		this.input = h('input', { type: 'text', maxlength: MESSAGE_LENGTH, placeholder: 'say something', 'aria-label': 'say something', autocomplete: 'off', enterkeyhint: 'send' });
+		this.add = h('button', { type: 'button', class: 'btn icon small', title: 'add the song that plays', 'aria-label': 'add the song that plays', onclick: () => this.attach(this.song ? null : page.current) }, icon('note'));
+		this.form = h('form', { onsubmit: (e) => (e.preventDefault(), this.send()) }, this.chip, this.name, h('div', { class: 'row' }, this.input, this.add, h('button', { class: 'btn icon small primary', 'aria-label': 'send' }, icon('send'))));
+		this.closed = h('p', { class: 'muted', hidden: true }, 'the chat is closed for now');
+		this.pause = button(null, 'close the chat', () => page.net.list(HIDDEN, 'x', CHAT).catch(() => toast('no answer from the network — try again')), { class: 'btn small', hidden: true });
+		this.el = h('aside', { class: 'stream' }, h('header', {}, h('b', {}, 'live'), this.pause, h('button', { class: 'btn icon small', 'aria-label': 'close', onclick: () => this.toggle(false) }, iconEl('close'))), this.lines, this.form, this.closed);
+		this.open = wide.matches && !this.saved.closed;
+		wide.addEventListener('change', () => this.toggle(wide.matches && !this.saved.closed, false));
+		this.show();
+		setInterval(() => this.open && !document.hidden && this.times(), 30000);
+	}
+
+	toggle(open = !this.open, keep = wide.matches) {
+		this.open = open;
+		if (keep) remember((this.saved = { ...this.saved, closed: !open }));
+		this.show();
+		this.update();
+		if (open) this.down();
+	}
+
+	show() {
+		document.body.classList.toggle('with-stream', this.open);
+		this.door.setAttribute('aria-expanded', String(this.open));
+	}
+
+	// Songs and supporters as the lines about them, and what was said, oldest first.
+	get items() {
+		const { songs, net, me } = this.page;
+		const muted = me.muted;
+		const out = [];
+		for (const song of songs.newest().slice(0, SONGS_SHOWN).reverse()) {
+			if (muted.has(song.pubkey)) continue;
+			const last = out.at(-1);
+			const of = songs.get(song.from);
+			if (!of && last?.songs && !last.of && last.pubkey === song.pubkey && song.at - last.at < TOGETHER_S) {
+				last.songs.push(song);
+				last.at = song.at;
+			} else out.push({ songs: [song], of, pubkey: song.pubkey, at: song.at });
+		}
+		for (const [pubkey, { n, at }] of Object.entries(net.supporters)) out.push({ number: n, pubkey, at });
+		const from = out[0]?.at || 0;
+		for (const message of songs.said(muted)) out.push({ message, pubkey: message.pubkey, at: message.at });
+		return out.sort((a, b) => a.at - b.at).slice(-SHOWN).filter((x) => x.at >= from || x.message);
+	}
+
+	update() {
+		const { page } = this;
+		const { songs, net, me } = page;
+		const said = songs.said(me.muted);
+		const last = said.at(-1);
+		if (this.open && last) this.look(last.at);
+		this.dot.hidden = this.open || !last || last.at <= (this.saved.seen || 0) || last.pubkey === me.pubkey;
+		if (!this.open) return;
+		const { lines } = this;
+		const low = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 60;
+		const rows = new Map();
+		for (const item of this.items) {
+			const key = [item.message?.id || item.number || item.songs.map((s) => s.event.id).join(), known(page, item.pubkey, item.songs?.[0]), item.message?.quoted && !!songs.byAddress.get(item.message.quoted), item.of && known(page, item.of.pubkey, item.of), net.isEditor].join(' ');
+			rows.set(key, this.rows.get(key) || this.row(item));
+		}
+		const list = [...rows.values()];
+		if (list.length !== lines.children.length || list.some((el, i) => lines.children[i] !== el)) {
+			lines.replaceChildren(...list);
+			if (low || !this.rows.size) this.down();
+		}
+		this.rows = rows;
+		const shut = songs.listed(HIDDEN).has(CHAT);
+		this.form.hidden = shut;
+		this.closed.hidden = !shut;
+		this.pause.hidden = !net.isEditor;
+		this.pause.textContent = shut ? 'open the chat' : 'close the chat';
+		this.name.hidden = !!me.name;
+		this.add.hidden = !page.current && !this.song;
+		this.playing();
+	}
+
+	// The little players in it follow what plays.
+	playing() {
+		const { current, player } = this.page;
+		for (const el of this.lines.querySelectorAll('.little')) {
+			const on = el.dataset.key === current?.key && (player.playing || player.waiting);
+			if (el.classList.contains('on') === on) continue;
+			el.classList.toggle('on', on);
+			el.querySelector('.glyph').replaceChildren(iconEl(on ? 'stop' : 'play'));
+		}
+	}
+
+	row(item) {
+		const { page } = this;
+		const { pubkey, at, message } = item;
+		const time = h('time', { 'data-at': at }, ago(at));
+		const who = person(page, pubkey, item.songs?.[0] || (message && { name: message.name }));
+		const pic = link(page, { by: pubkey }, { class: 'pic-door', tabindex: -1, 'aria-hidden': 'true' }, face(page, pubkey, 30));
+		if (message) {
+			const song = page.songs.byAddress.get(message.quoted);
+			const own = pubkey === page.me.pubkey;
+			const act = own || page.net.isEditor ? h('button', { class: 'act', 'aria-label': 'take it away', onclick: () => this.takeAway(message, own) }, iconEl('close')) : null;
+			return h('div', { class: 'line-of said' }, pic, h('div', {}, h('p', { class: 'by' }, who, time, act), message.text ? h('p', { class: 'text' }, message.text) : null, song ? this.little(song) : null));
+		}
+		if (item.number) return h('div', { class: 'line-of' }, pic, h('div', {}, h('p', { class: 'by' }, who, h('span', {}, `is supporter №${item.number}`), time)));
+		const { songs, of } = item;
+		const song = songs.at(-1);
+		return h('div', { class: 'line-of' }, pic, h('div', {}, h('p', { class: 'by' }, who, h('span', {}, of ? 'remixed ' : songs.length > 1 ? `put out ${many(songs.length, 'song')}` : 'put out a song', of ? link(page, { song: of.key }, { class: 'title' }, of.title) : null), time), this.little(song)));
+	}
+
+	little(song) {
+		const { page } = this;
+		return h('div', { class: 'little', 'data-key': song.key }, h('button', { class: 'face', 'aria-label': `play ${song.title}`, onclick: () => page.press(song) }, cover(song, 44), h('span', { class: 'glyph' }, iconEl('play'))), h('div', {}, link(page, { song: song.key }, { class: 'title' }, song.title), person(page, song.pubkey, song)));
+	}
+
+	// Off one's own, or, for editors, off everyone's page.
+	async takeAway(message, own) {
+		const { net } = this.page;
+		const no = () => toast('no answer from the network — try again');
+		if (own) return net.untell(message).catch(no);
+		const box = modal([h('h2', {}, this.page.songs.nameOf(message.pubkey, message)), h('p', {}, message.text), h('div', { class: 'actions' }, button(null, 'hide the message', () => (box.close(), net.list(HIDDEN, 'e', message.id).catch(no))), button(null, 'hide the person', () => (box.close(), net.list(HIDDEN, 'p', message.pubkey).catch(no))))]);
+	}
+
+	// A song to go along with what is said.
+	attach(song) {
+		this.song = song;
+		this.chip.hidden = !song;
+		this.chip.replaceChildren(...(song ? [icon('note'), h('span', { class: 'title' }, song.title), h('button', { type: 'button', 'aria-label': 'take it off', onclick: () => this.attach(null) }, iconEl('close'))] : []));
+		if (song && !this.open) this.toggle(true);
+		if (song) this.input.focus();
+	}
+
+	async send() {
+		const { page, song } = this;
+		const text = this.input.value.trim();
+		if (!text && !song) return this.input.focus();
+		const here = /[?&]song=([a-z0-9]{4,24}-[0-9a-f]{8})/.exec(text);
+		const linked = here && page.songs.get(here[1]);
+		if (linked && !song) {
+			this.input.value = text.replace(/\S*[?&]song=\S*/, '').trim();
+			return this.attach(linked);
+		}
+		if (hasLink(text)) return toast('only links to songs here');
+		if (Date.now() - (this.sent || 0) < 1500) return;
+		this.sent = Date.now();
+		if (!page.me.name && this.name.value.trim()) page.me.name = this.name.value;
+		this.input.value = '';
+		this.attach(null);
+		try {
+			await page.net.tell({ text, song });
+			this.down();
+		} catch (error) {
+			console.warn('chat', error);
+			this.input.value = text;
+			if (song) this.attach(song);
+			toast('no answer from the network — try again');
+		}
+		this.input.focus();
+	}
+
+	look(at) {
+		if (at > (this.saved.seen || 0)) remember((this.saved = { ...this.saved, seen: at }));
+	}
+
+	down() {
+		this.lines.scrollTop = this.lines.scrollHeight;
+	}
+
+	times() {
+		for (const el of this.lines.querySelectorAll('time')) el.textContent = ago(Number(el.dataset.at));
+	}
+}

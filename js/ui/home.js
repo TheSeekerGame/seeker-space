@@ -1,7 +1,7 @@
 // The front: picks, and everything new.
 
 import { h } from '../studio.js';
-import { button, link } from './parts.js';
+import { button, link, fill } from './parts.js';
 
 const PAGE = 48;
 
@@ -24,7 +24,9 @@ export class Home {
 		const { songs } = this.page;
 		const picks = songs.picks().map((song) => ({ song, more: 0 }));
 		this.any = picks.length > 0;
-		return this.any && !this.fresh ? picks : songs.fresh();
+		if (this.any && !this.fresh) return picks;
+		const { muted } = this.page.me;
+		return songs.fresh().filter(({ song }) => !muted.has(song.pubkey));
 	}
 
 	playlist() {
@@ -36,8 +38,7 @@ export class Home {
 		this.seg.hidden = !this.any;
 		this.tabs.forEach((tab, i) => tab.classList.toggle('on', this.fresh === !!i));
 		const tiles = list.slice(0, this.count).map(({ song, more }) => this.page.tile(song, this.playlist, { more }));
-		// Only what moved is moved: a tile keeps its place under the pointer.
-		if (tiles.length !== this.grid.children.length || tiles.some((t, i) => this.grid.children[i] !== t)) this.grid.replaceChildren(...tiles);
+		fill(this.grid, tiles);
 		this.rest.hidden = list.length <= this.count;
 		this.note.textContent = list.length ? '' : this.page.net.settled ? 'nothing here yet' : '…';
 	}
