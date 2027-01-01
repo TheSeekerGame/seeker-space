@@ -64,7 +64,7 @@ export class SupportersView {
 		const all = Object.entries(page.net.supporters).sort(([, a], [, b]) => a.n - b.n);
 		fill(this.list, all.map(([pubkey]) => {
 			const key = `${pubkey} ${known(page, pubkey)}`;
-			if (!this.made.has(key)) this.made.set(key, link(page, { by: pubkey }, { class: 'one' }, face(page, pubkey, 76), h('span', {}, page.songs.nameOf(pubkey)), eyeMark()));
+			if (!this.made.has(key)) this.made.set(key, link(page, { by: pubkey }, { class: 'one' }, face(page, pubkey, 76), h('span', {}, page.songs.nameOf(pubkey)), eyeMark(page, pubkey)));
 			return this.made.get(key);
 		}));
 		if (this.any === !!all.length) return;

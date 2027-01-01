@@ -16,7 +16,7 @@ const NO_ANSWER = 'no answer from the network — try again';
 // The top of a page: the background, the round picture, and the name. Also what a profile
 // being changed looks like, and what one would look like for a supporter.
 export function card(page, pubkey, { profile = page.net.profile(pubkey), gave = !!page.net.supporters[pubkey], name = page.songs.nameOf(pubkey), size = 128 } = {}, ...rest) {
-	return h('div', { class: `card ${gave ? 'ringed' : ''}` }, h('div', { class: 'sky' }, banner(page, pubkey, profile)), h('div', { class: 'who' }, face(page, pubkey, size, profile, gave), h('div', { class: 'said' }, h('h1', {}, name, gave ? eyeMark() : null), ...rest)));
+	return h('div', { class: `card ${gave ? 'ringed' : ''}` }, h('div', { class: 'sky' }, banner(page, pubkey, profile)), h('div', { class: 'who' }, face(page, pubkey, size, profile, gave), h('div', { class: 'said' }, h('h1', {}, name, eyeMark(page, pubkey, gave)), ...rest)));
 }
 
 const shortLink = (href) => href.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');

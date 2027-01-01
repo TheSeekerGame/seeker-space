@@ -183,22 +183,10 @@ p a {
 	filter: drop-shadow(0 0 3px #ffffff80);
 }
 
-.mark svg.star {
-	width: 12px;
-	height: 12px;
-	vertical-align: -2px;
-	filter: none;
-}
-
 .card h1 .mark svg.eye {
 	width: 32px;
 	height: 19px;
 	filter: drop-shadow(0 0 7px #ffffff90);
-}
-
-.card h1 .mark svg.star {
-	width: 20px;
-	height: 20px;
 }
 
 /* A heartbeat, now and then. */
