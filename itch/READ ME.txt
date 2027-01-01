@@ -10,7 +10,7 @@ CONFIRM YOUR DONATION
    It is also in the email from itch.io, and looks like this:
    https://c12hz.itch.io/donation/download/...
 
-2. Open https://theseekergame.github.io/seeker-space/
+2. Open https://seekerspace.net/
    and press "support" (the heart) at the top of the page.
 
 3. Paste the address and press "confirm".
@@ -33,5 +33,5 @@ put it right. Please do not post the download address in public.
 
 MAKE SOMETHING
 
-https://theseekergame.github.io/seeker-audio/v2/
-https://theseekergame.github.io/seeker-space/
+https://seekerspace.net/seeker-audio/v2/
+https://seekerspace.net/

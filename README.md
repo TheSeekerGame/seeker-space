@@ -2,7 +2,7 @@
 
 Songs made with [SEEKER AUDIO](https://github.com/TheSeekerGame/seeker-audio): play them, remix them, publish yours.
 
-**https://theseekergame.github.io/seeker-space/**
+**https://seekerspace.net/**
 
 A song here is not a recording. It is a few hundred characters that the engine turns into sound in your browser, so any song can be opened, changed, and published again, and every remix knows what it was made from.
 

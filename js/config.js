@@ -5,7 +5,7 @@ const query = new URLSearchParams(globalThis.location?.search || '');
 export const LOCAL = host === 'localhost' || host === '127.0.0.1';
 
 // Where this is online.
-export const HOME = 'https://theseekergame.github.io/seeker-space/';
+export const HOME = 'https://seekerspace.net/';
 
 // The page that hands over an account made at the address this had before its domain.
 export const BEFORE = LOCAL ? query.get('before') : 'https://theseekergame.github.io/seeker-audio/v2/account.html';
