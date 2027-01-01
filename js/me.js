@@ -60,6 +60,15 @@ export class Me {
 		this.save({ seen: at });
 	}
 
+	// Messages to you that were seen in the chat, by their ids, before the rest of the news.
+	get noticed() {
+		return this.saved.noticed || [];
+	}
+
+	notice(ids) {
+		this.save({ noticed: [...this.noticed, ...ids].slice(-200) });
+	}
+
 	// People whose messages are not shown here.
 	get muted() {
 		return new Set(this.saved.muted || []);

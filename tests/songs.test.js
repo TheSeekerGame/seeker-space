@@ -137,6 +137,34 @@ test('latest, top, and trending', async () => {
 	assert.equal(past.likesOf(old), 0);
 });
 
+test('what is said to someone, and what else is new to them', async () => {
+	const s = store();
+	const [me, other] = [publicKey(ana), publicKey(bo)];
+	const mine = songOf(await song(ana, { mark: 'mine' }, now - 900), topic);
+	s.take(mine.event);
+	const say = async (who, more, at) => {
+		const event = await signEvent({ ...messageDraft({ topic, ...more }), created_at: at }, who);
+		s.take(event);
+		return s.messages.get(event.id);
+	};
+	const first = await say(ana, { text: 'anyone here' }, now - 800);
+	const re = await say(bo, { text: 'yes', re: first }, now - 700);
+	const called = await say(bo, { text: 'hey @ana listen', to: [{ pubkey: me, name: 'ana' }] }, now - 600);
+	const shared = await say(bo, { text: 'this one', song: mine, link: 'https://here/' }, now - 500);
+	const plain = await say(bo, { text: 'nothing to do with it' }, now - 400);
+	// Named without being seen to be named, or by many: it does not count.
+	const sly = await say(bo, { text: 'buy this', to: [{ pubkey: me, name: 'ana' }] }, now - 300);
+	const many = await say(bo, { text: '@a1 @a2 @a3 @a4 @a5 @ana', to: [...[1, 2, 3, 4, 5].map((i) => ({ pubkey: other, name: `a${i}` })), { pubkey: me, name: 'ana' }] }, now - 200);
+	assert.deepEqual([re, called, shared, plain, sly, many].map((m) => s.meantFor(m, me)), ['reply', 'mention', 'song', null, null, null]);
+	assert.equal(s.meantFor(first, me), null);
+	s.take(await signEvent({ kind: KIND.like, content: '+', tags: [['a', mine.address]], created_at: now - 100 }, bo));
+	s.take(await signEvent({ kind: KIND.like, content: '+', tags: [['a', mine.address]], created_at: now - 50 }, editor));
+	s.take(await signEvent({ kind: KIND.like, content: '+', tags: [['a', mine.address]], created_at: now - 10 }, ana));
+	assert.deepEqual(s.newsFor(me).map((x) => [x.type, x.who.length, x.at]), [['like', 2, now - 50], ['song', 1, now - 500], ['mention', 1, now - 600], ['reply', 1, now - 700]]);
+	assert.deepEqual(s.newsFor(me, new Set([other])).map((x) => [x.type, x.who.length]), [['like', 1]]);
+	assert.deepEqual(s.newsFor(other), []);
+});
+
 test('only editors pick and hide', async () => {
 	const s = store();
 	const a = songOf(await song(ana, { mark: 'good' }), topic);

@@ -1037,8 +1037,8 @@ p a {
 
 .news {
 	display: grid;
-	gap: 8px;
-	margin-bottom: 30px;
+	gap: 12px;
+	margin-bottom: 34px;
 	color: var(--muted);
 }
 
@@ -1046,13 +1046,100 @@ p a {
 	display: none;
 }
 
+.news h2 {
+	margin: 0;
+	font-size: 12px;
+	color: var(--muted);
+}
+
+.news > div {
+	position: relative;
+	display: grid;
+	gap: 5px;
+	max-width: 640px;
+}
+
+.news p {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	margin: 0;
+	min-width: 0;
+}
+
+.news p > span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.news .person {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	flex: none;
+	max-width: 50%;
+}
+
+.news .person .mark {
+	margin-left: -2px;
+}
+
 .news .title,
 .news .fresh .person {
 	color: var(--text);
 }
 
-.news .muted {
-	margin-left: 10px;
+.news time {
+	margin-left: auto;
+	flex: none;
+	font-size: 10px;
+}
+
+.news .quote,
+.news .made {
+	margin: 0 0 0 27px;
+	width: auto;
+}
+
+/* New since the last time. */
+.news .fresh::before {
+	content: '';
+	position: absolute;
+	left: -12px;
+	top: 8px;
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: var(--white);
+}
+
+.news .rest {
+	justify-self: start;
+	text-decoration: underline;
+	text-decoration-color: var(--line-3);
+	text-underline-offset: 3px;
+}
+
+/* How much is new, by your picture. */
+.count {
+	position: absolute;
+	top: -4px;
+	right: -5px;
+	min-width: 17px;
+	height: 17px;
+	padding: 0 4px;
+	border-radius: 999px;
+	background: var(--white);
+	box-shadow: 0 0 0 2px #000;
+	color: #000;
+	display: grid;
+	place-items: center;
+	font-size: 10px;
+	font-weight: 600;
+	font-style: normal;
+	line-height: 1;
 }
 
 /* ---------- what goes on ---------- */
@@ -1147,6 +1234,86 @@ p a {
 	line-height: 1.55;
 	color: var(--text);
 	overflow-wrap: anywhere;
+}
+
+/* Said to you. */
+.line-of.to-me {
+	margin: -8px -10px;
+	padding: 8px 10px;
+	border-radius: 12px;
+	background: #17171b;
+}
+
+.line-of .at {
+	color: var(--white);
+	font-weight: 600;
+}
+
+.talked {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+/* The way to what was said to you further up, or down. */
+.call {
+	position: absolute;
+	top: 10px;
+	left: 50%;
+	max-width: calc(100% - 28px);
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	height: 32px;
+	padding: 0 14px 0 11px;
+	border-radius: 999px;
+	background: var(--white);
+	color: #0a0a0b;
+	font-size: 12px;
+	white-space: nowrap;
+	transform: translateX(-50%);
+	box-shadow: 0 6px 24px #000;
+}
+
+.call.below {
+	top: auto;
+	bottom: 10px;
+}
+
+.call svg {
+	width: 14px;
+	height: 14px;
+	flex: none;
+	transform: rotate(90deg);
+}
+
+.call.below svg {
+	transform: rotate(-90deg);
+}
+
+.names {
+	display: grid;
+	gap: 1px;
+	margin: 0 -6px;
+}
+
+.names button {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	min-width: 0;
+	padding: 6px 8px;
+	border-radius: 10px;
+	text-align: left;
+	color: var(--text-2);
+}
+
+.names .on,
+.names button:hover {
+	background: #1b1b20;
+	color: var(--text);
 }
 
 .line-of .reply {

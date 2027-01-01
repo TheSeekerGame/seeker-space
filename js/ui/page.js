@@ -7,7 +7,7 @@ import { encodeKey, decodeKey } from '../nostr/bech32.js';
 import { Lock } from '../lock.js';
 import { Me } from '../me.js';
 import { Network } from '../network.js';
-import { icon, button, followUs, link, person, face, known, cover, ownCover, compOf, Tile } from './parts.js';
+import { icon, button, followUs, link, person, face, known, cover, ownCover, compOf, many, Tile } from './parts.js';
 import { Home, WAYS } from './home.js';
 import { SongView } from './song.js';
 import { PersonView } from './person.js';
@@ -17,6 +17,7 @@ import { openSupport, SupportersView } from './support.js';
 import { Stream } from './stream.js';
 import { openRules, ReportsView } from './rules.js';
 import { openShare } from './share.js';
+import { told } from './news.js';
 
 const TITLE = document.title;
 const SEEN_MS = 250;
@@ -36,7 +37,8 @@ export class Page {
 		this.tiles = new Map();
 		this.liking = new Set();
 		this.main = h('main', {});
-		this.dot = h('i', { class: 'dot', hidden: true });
+		this.badge = h('i', { class: 'count', hidden: true });
+		this.news = [];
 		const you = h('a', { class: 'btn icon you', href: '?you', 'aria-label': 'you', title: 'you', onclick: (e) => (e.preventDefault(), this.go({ you: true })) });
 		this.you = you;
 		this.stream = new Stream(this);
@@ -45,7 +47,7 @@ export class Page {
 		this.net.onAnswer = (yes) => toast(yes ? 'confirmed — thank you' : 'itch.io does not know that link — try it again');
 		this.bar = h('footer', { class: 'bar', hidden: true });
 		root.replaceChildren(
-			h('header', { class: 'top' }, link(this, {}, { class: 'brand' }, TITLE), followUs(), this.support, h('a', { class: 'btn primary', href: STUDIO }, icon('roll'), h('b', {}, 'make', h('span', {}, ' a song'))), this.stream.door, you),
+			h('header', { class: 'top' }, link(this, {}, { class: 'brand' }, TITLE), followUs(), this.support, h('a', { class: 'btn primary', href: STUDIO }, icon('notes'), h('b', {}, 'make', h('span', {}, ' a song'))), this.stream.door, you),
 			this.main,
 			followUs('last'),
 			h('nav', { class: 'foot' }, this.reports, link(this, { supporters: true }, {}, 'supporters'), h('button', { type: 'button', onclick: openRules }, 'rules'), h('a', { href: STUDIO }, 'seeker audio'), h('a', { href: '../seeker-art/' }, 'seeker art'), h('a', { href: 'https://github.com/TheSeekerGame/seeker-space', rel: 'noopener' }, 'open source')),
@@ -117,13 +119,14 @@ export class Page {
 	}
 
 	update() {
+		this.news = this.me.pubkey ? this.songs.newsFor(this.me.pubkey, this.me.muted) : [];
 		this.view?.update();
-		document.title = this.player.playing && this.current ? `${this.current.title} — ${TITLE}` : this.view?.title ? `${this.view.title} — ${TITLE}` : TITLE;
-		const { pubkey, seen } = this.me;
+		this.title = this.player.playing && this.current ? `${this.current.title} — ${TITLE}` : this.view?.title ? `${this.view.title} — ${TITLE}` : TITLE;
+		const { pubkey } = this.me;
 		const yours = pubkey ? known(this, pubkey) : 'nobody';
 		if (yours !== this.yours) {
 			this.yours = yours;
-			this.you.replaceChildren(pubkey ? face(this, pubkey, 32) : icon('person'), this.dot);
+			this.you.replaceChildren(pubkey ? face(this, pubkey, 32) : icon('person'), this.badge);
 		}
 		// Named on another device: known here as well.
 		const named = pubkey && (this.songs.profiles.get(pubkey)?.name || (!this.me.name && this.songs.ownName(pubkey)));
@@ -133,7 +136,7 @@ export class Page {
 		this.reports.hidden = !this.net.isEditor;
 		this.reports.textContent = reported ? `reports (${reported})` : 'reports';
 		this.stream.update();
-		this.dot.hidden = !pubkey || !this.songs.newsFor(pubkey).some((n) => n.at > seen);
+		this.tellNews();
 		this.updateBar();
 		const song = this.current;
 		this.lock.update(song && { key: song.key, title: song.title, name: this.songs.nameOf(song.pubkey, song), art: song.art, payload: song.payload }, !!this.following);
@@ -153,6 +156,24 @@ export class Page {
 		this.songs.songs.delete(song.key);
 		this.songs.byAddress.delete(song.address);
 		this.songs.changed();
+	}
+
+	// What is new to you: a number by your picture, and a word when it happens.
+	tellNews() {
+		const noticed = new Set(this.me.noticed);
+		const fresh = this.news.filter((x) => x.at > this.me.seen && !noticed.has(x.message?.id));
+		const n = fresh.length > 9 ? '9+' : fresh.length;
+		this.badge.hidden = !n;
+		this.badge.textContent = n;
+		this.you.setAttribute('aria-label', n ? `you, ${many(fresh.length, 'notification')}` : 'you');
+		document.title = `${n ? `(${n}) ` : ''}${this.title}`;
+		if (!this.net.settled) return;
+		// Only what happens from now on.
+		this.toldAt ??= Date.now() / 1000 - 5;
+		const [last] = fresh;
+		if (!last || last.at <= this.toldAt) return;
+		this.toldAt = last.at;
+		toast(told(this, last));
 	}
 
 	// --- What plays --------------------------------------------------------------------

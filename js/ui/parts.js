@@ -16,6 +16,7 @@ const ICONS = {
 	talk: line('<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 0 1 4 13.500z"/>'),
 	reply: line('<path d="m9 7-5 5 5 5"/><path d="M4 12h9.500a6.500 6.500 0 0 1 6.500 6.500"/>'),
 	note: line('<path d="M9.500 17.500V5.500l9-2v12"/><circle cx="7" cy="17.500" r="2.500"/><circle cx="16" cy="15.500" r="2.500"/>'),
+	notes: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6.200l11-2.700v12.300" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 9.600l11-2.700V3.500L9 6.200z" fill="currentColor"/><ellipse cx="6.300" cy="18" rx="3.300" ry="2.600" fill="currentColor"/><ellipse cx="17.300" cy="15.800" rx="3.300" ry="2.600" fill="currentColor"/></svg>',
 	send: line('<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>'),
 	picture: line('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9.500" r="1.600"/><path d="m5 18 5-5 3 3 2.500-2.500L19 17"/>'),
 	pin: line('<path d="M9 4h6l-.8 6 3.300 3.500h-11L9.800 10z"/><path d="M12 13.500V20"/>'),

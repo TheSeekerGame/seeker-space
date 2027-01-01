@@ -140,14 +140,19 @@ export function profileOf(event, topic) {
 }
 
 // Something said in the chat. Links stay out of it, except to a song here, which goes along
-// as a song. `re` is the message it answers.
-export function messageDraft({ topic, text, name, song = null, link = '', re = null }) {
+// as a song. `re` is the message it answers, `to` are those it names: [{ pubkey, name }], with
+// the name as it is written after an @.
+export function messageDraft({ topic, text, name, song = null, link = '', re = null, to = [] }) {
 	return {
 		kind: KIND.message,
 		content: [clean(text, MESSAGE_LENGTH), song && link].filter(Boolean).join('\n'),
-		tags: [['t', topic], ...(name ? [['name', clean(name, NAME_LENGTH)]] : []), ...(song ? [['q', song.address]] : []), ...(re ? [['q', re.id, '', re.pubkey]] : [])],
+		tags: [['t', topic], ...(name ? [['name', clean(name, NAME_LENGTH)]] : []), ...(song ? [['q', song.address]] : []), ...(re ? [['q', re.id, '', re.pubkey]] : []), ...to.slice(0, NAMED_MOST).map(({ pubkey, name: as }) => ['p', pubkey, '', as])],
 	};
 }
+
+const isHex = (x) => /^[0-9a-f]{64}$/.test(x);
+// Nobody calls more people than this at once.
+const NAMED_MOST = 5;
 
 const LINKS = /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi;
 export const hasLink = (text) => String(text).search(LINKS) >= 0;
@@ -156,10 +161,12 @@ export function messageOf(event, topic) {
 	if (event.kind !== KIND.message || !tagsOf(event, 't').includes(topic) || event.content.length > 2000) return null;
 	const quotes = tagsOf(event, 'q');
 	const quoted = quotes.find((q) => q.startsWith(`${KIND.song}:`)) || null;
-	const re = quotes.find((q) => /^[0-9a-f]{64}$/.test(q)) || null;
+	const re = quotes.find((q) => isHex(q)) || null;
 	const text = clean(event.content.replace(LINKS, ' '), MESSAGE_LENGTH);
+	// Nobody is named who cannot be seen to be.
+	const to = event.tags.filter(([t, who, , as]) => t === 'p' && isHex(who) && as && as === clean(as, NAME_LENGTH + 8)).slice(0, NAMED_MOST).map(([, pubkey, , as]) => ({ pubkey, name: as })).filter(({ name: as }) => text.includes(`@${as}`));
 	if (!text && !quoted) return null;
-	return { id: event.id, pubkey: event.pubkey, text, name: clean(tagOf(event, 'name'), NAME_LENGTH), quoted, re, at: event.created_at };
+	return { id: event.id, pubkey: event.pubkey, text, name: clean(tagOf(event, 'name'), NAME_LENGTH), quoted, re, to, at: event.created_at };
 }
 
 // Nobody is heard more often than this in a minute, and no more is kept than this.
@@ -508,11 +515,39 @@ export class Songs {
 		return this.likes.get(song.address)?.get(pubkey) || null;
 	}
 
-	// What others did with someone's songs, newest first.
-	newsFor(pubkey) {
-		const mine = this.by(pubkey);
-		const keys = new Map(mine.map((s) => [s.key, s]));
-		return this.newest().filter((s) => s.pubkey !== pubkey && keys.has(s.from)).map((s) => ({ song: s, of: keys.get(s.from), at: s.at }));
+	// How a message is meant for someone: an answer, by name, or with a song of theirs. Or null.
+	meantFor(message, pubkey) {
+		if (!pubkey || message.pubkey === pubkey) return null;
+		if (message.re && this.messages.get(message.re)?.pubkey === pubkey) return 'reply';
+		if (message.to.some((t) => t.pubkey === pubkey)) return 'mention';
+		return this.byAddress.get(message.quoted)?.pubkey === pubkey ? 'song' : null;
+	}
+
+	// What others did with someone's songs or said to them, newest first: [{ type, who, song,
+	// of, message, at }]. Likes of one song are one thing.
+	newsFor(pubkey, muted = new Set()) {
+		const hidden = this.listed(HIDDEN);
+		const other = (who) => who !== pubkey && !hidden.has(who) && !muted.has(who);
+		const mine = new Map(this.by(pubkey).map((s) => [s.key, s]));
+		const out = [];
+		for (const song of this.shown) if (mine.has(song.from) && other(song.pubkey)) out.push({ type: 'remix', who: [song.pubkey], song, of: mine.get(song.from), at: song.at });
+		for (const song of mine.values()) {
+			const likes = [...(this.likes.get(song.address) || [])].filter(([who, { at }]) => at && other(who)).sort(([, a], [, b]) => b.at - a.at);
+			if (likes.length) out.push({ type: 'like', who: likes.map(([who]) => who), song, at: likes[0][1].at });
+		}
+		for (const message of this.said(muted)) {
+			const type = this.meantFor(message, pubkey);
+			if (type) out.push({ type, who: [message.pubkey], message, song: this.byAddress.get(message.quoted) || null, at: message.at });
+		}
+		return out.sort((a, b) => b.at - a.at);
+	}
+
+	// Everyone with a name here, those heard last first.
+	people() {
+		const hidden = this.listed(HIDDEN);
+		const all = new Set([...[...this.messages.values()].sort((a, b) => b.at - a.at), ...this.newest()].map((x) => x.pubkey));
+		for (const who of this.profiles.keys()) all.add(who);
+		return [...all].filter((who) => !hidden.has(who) && this.ownName(who));
 	}
 
 	// What was said, oldest first. `muted` are people this listener does not want to hear.

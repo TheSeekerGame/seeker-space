@@ -3,14 +3,14 @@
 
 import { h, modal, toast } from '../studio.js';
 import { NAME_LENGTH, ABOUT_LENGTH, clean, cleanLink, HIDDEN } from '../songs.js';
-import { button, link, person, face, banner, eyeMark, known, ago, many, fill, nameNote } from './parts.js';
+import { button, face, banner, eyeMark, known, many, fill, nameNote } from './parts.js';
 import { Pick } from './pick.js';
 import { openSupport } from './support.js';
 import { openBackup, openLogout } from './account.js';
 import { openReport } from './rules.js';
 import { openLink } from './share.js';
+import { News } from './news.js';
 
-const NEWS = 12;
 const NO_ANSWER = 'no answer from the network — try again';
 
 // The top of a page: the background, the round picture, and the name. Also what a profile
@@ -36,14 +36,13 @@ export class PersonView {
 		this.own = who === 'me' || who === page.me.pubkey;
 		this.who = who;
 		this.head = h('div', { class: 'head' });
-		this.news = h('section', { class: 'news' });
+		this.news = this.own ? new News(page) : null;
 		this.grid = h('section', { class: 'grid' });
 		this.others = h('h2', { class: 'over' });
 		this.theirs = h('section', { class: 'grid small' });
 		this.note = h('p', { class: 'empty' });
-		this.el = h('div', { class: 'someone' }, this.head, this.news, this.grid, this.note, this.others, this.theirs);
+		this.el = h('div', { class: 'someone' }, this.head, this.news?.el, this.grid, this.note, this.others, this.theirs);
 		this.playlist = this.playlist.bind(this);
-		this.seen = page.me.seen;
 	}
 
 	get pubkey() {
@@ -91,11 +90,7 @@ export class PersonView {
 				),
 			);
 		}
-		if (this.own) {
-			const news = songs.newsFor(this.pubkey).slice(0, NEWS);
-			this.news.replaceChildren(...news.map(({ song, of, at }) => h('div', { class: at > this.seen ? 'fresh' : '' }, person(page, song.pubkey, song, { size: 20 }), ' made ', link(page, { song: song.key }, { class: 'title' }, song.title), ' from ', link(page, { song: of.key }, { class: 'title' }, of.title), h('span', { class: 'muted' }, ago(at)))));
-			if (news.length && news[0].at > me.seen) me.seen = news[0].at;
-		}
+		this.news?.update();
 		fill(this.grid, list.map((song) => page.tile(song, this.playlist, {})));
 		const pinned = net.profile(this.pubkey).pin;
 		[...this.grid.children].forEach((el, i) => el.classList.toggle('first', i === 0 && list[0].key === pinned && list.length > 1));
@@ -107,7 +102,7 @@ export class PersonView {
 	share() {
 		const url = new URL(this.page.address({ by: this.pubkey }), location.href).href;
 		const name = this.page.songs.nameOf(this.pubkey);
-		openLink({ title: name, url, text: this.own ? `my songs, made with @TheSeekerGame\n${url}` : `${name}\n${url}` });
+		openLink({ title: name, url, text: `${this.own ? 'my songs' : `songs by ${name}`}, made with @TheSeekerGame` });
 	}
 
 	edit({ then = () => {}, otherwise = () => {} } = {}) {
