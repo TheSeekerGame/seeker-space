@@ -11,7 +11,7 @@ import { icon, button, link, person, face, known, cover, ownCover, compOf, Tile 
 import { Home } from './home.js';
 import { SongView } from './song.js';
 import { PersonView } from './person.js';
-import { StartView } from './account.js';
+import { StartView, takeOld } from './account.js';
 import { openPublish } from './publish.js';
 import { openSupport, SupportersView } from './support.js';
 import { Stream } from './stream.js';
@@ -79,6 +79,7 @@ export class Page {
 
 	async open() {
 		const query = new URLSearchParams(location.search);
+		takeOld(this);
 		this.arrive();
 		await this.net.open();
 		if (query.has('publish')) openPublish(this, { payload: query.get('publish'), from: query.get('from') });
@@ -86,12 +87,13 @@ export class Page {
 
 	// --- Where you are -----------------------------------------------------------------
 
-	address({ song, by, you, fresh, supporters, reports }) {
+	address({ song, by, you, fresh, style, supporters, reports }) {
 		const query = new URLSearchParams();
 		if (song) query.set('song', song);
 		if (by) query.set('by', encodeKey('npub', by));
+		if (style) query.set('style', style);
 		// What a developer set stays.
-		for (const keep of ['relays', 'topic', 'editors', 'claims']) if (new URLSearchParams(location.search).has(keep)) query.set(keep, new URLSearchParams(location.search).get(keep));
+		for (const keep of ['relays', 'topic', 'editors', 'claims', 'before']) if (new URLSearchParams(location.search).has(keep)) query.set(keep, new URLSearchParams(location.search).get(keep));
 		const text = [you ? 'you' : fresh ? 'new' : supporters ? 'supporters' : reports ? 'reports' : '', query.toString()].filter(Boolean).join('&');
 		return text ? `?${text}` : location.pathname;
 	}
@@ -106,7 +108,7 @@ export class Page {
 		const song = query.get('song');
 		const by = query.has('you') ? 'me' : decodeKey('npub', query.get('by')) || null;
 		this.view?.leave?.();
-		this.view = isKey(song) ? new SongView(this, song) : by === 'me' && !this.me.pubkey ? new StartView(this) : by ? new PersonView(this, by) : query.has('supporters') ? new SupportersView(this) : query.has('reports') ? new ReportsView(this) : new Home(this, query.has('new'));
+		this.view = isKey(song) ? new SongView(this, song) : by === 'me' && !this.me.pubkey ? new StartView(this) : by ? new PersonView(this, by) : query.has('supporters') ? new SupportersView(this) : query.has('reports') ? new ReportsView(this) : new Home(this, query.has('new'), /^[a-z]{1,20}$/.exec(query.get('style') || '')?.[0]);
 		this.main.replaceChildren(this.view.el);
 		scrollTo(0, 0);
 		this.update();

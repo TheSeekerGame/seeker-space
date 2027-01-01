@@ -7,6 +7,10 @@ export const LOCAL = host === 'localhost' || host === '127.0.0.1';
 // Where this is online.
 export const HOME = 'https://theseekergame.github.io/seeker-space/';
 
+// The page that hands over an account made at the address this had before its domain.
+export const BEFORE = LOCAL ? query.get('before') : 'https://theseekergame.github.io/seeker-audio/v2/account.html';
+export const MOVED = LOCAL ? !!BEFORE : host === 'seekerspace.net';
+
 // Where songs are kept. More of them means a song is harder to lose and slower to ask for.
 export const RELAYS = (LOCAL && query.get('relays')?.split(',')) || ['wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom', 'wss://relay.nostr.net', 'wss://purplerelay.com'];
 

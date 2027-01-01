@@ -162,10 +162,10 @@ export class Stream {
 		const { page, song } = this;
 		const text = this.input.value.trim();
 		if (!text && !song) return this.input.focus();
-		const here = /[?&]song=([a-z0-9]{4,24}-[0-9a-f]{8})/.exec(text);
+		const here = /(?:[?&]song=|\/s\/)([a-z0-9]{4,24}-[0-9a-f]{8})/.exec(text);
 		const linked = here && page.songs.get(here[1]);
 		if (linked && !song) {
-			this.input.value = text.replace(/\S*[?&]song=\S*/, '').trim();
+			this.input.value = text.replace(/\S*(?:[?&]song=|\/s\/)\S*/, '').trim();
 			return this.attach(linked);
 		}
 		if (hasLink(text)) return toast('only links to songs here');

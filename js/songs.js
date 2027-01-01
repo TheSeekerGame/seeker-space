@@ -413,10 +413,12 @@ export class Songs {
 		return this.shown.sort((a, b) => b.at - a.at);
 	}
 
-	// The newest song of everyone, with how many more there are: nobody fills the page.
-	fresh() {
+	// The newest song of everyone, with how many more there are: nobody fills the page. Of
+	// those that `wanted` says yes to.
+	fresh(wanted = () => true) {
 		const all = new Map();
 		for (const song of this.newest()) {
+			if (!wanted(song)) continue;
 			const have = all.get(song.pubkey);
 			if (have) have.more++;
 			else all.set(song.pubkey, { song, more: 0 });

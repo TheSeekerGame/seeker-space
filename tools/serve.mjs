@@ -3,7 +3,8 @@
 //
 //   npm start            http://127.0.0.1:8480/seeker-space/?topic=seeker-space&relays=ws://127.0.0.1:8481
 //
-// The studio and SEEKER ART are looked for beside this folder.
+// At the root it is as on its own domain: this page, with the studio and SEEKER ART as folders.
+// Those two are looked for beside this folder.
 
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -22,8 +23,9 @@ export function startSite(port = 0) {
 	const server = createServer(async (req, res) => {
 		try {
 			const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
-			const [, site, ...rest] = path.split('/');
-			const root = site === 'seeker-space' ? here : site === 'seeker-audio' ? studio : site === 'seeker-art' ? art : null;
+			let [, site, ...rest] = path.split('/');
+			const root = site === 'seeker-audio' ? studio : site === 'seeker-art' ? art : here;
+			if (root === here && site !== 'seeker-space') rest = [site, ...rest];
 			if (!root || rest.some((p) => p.startsWith('.'))) throw new Error('not here');
 			let file = join(root, ...rest);
 			if ((await stat(file)).isDirectory()) file = join(file, 'index.html');

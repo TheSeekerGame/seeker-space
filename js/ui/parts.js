@@ -1,7 +1,7 @@
 // The small things every view is put together from.
 
 import { h, svg, iconEl } from '../studio.js';
-import { readSong } from '../studio.js';
+import { readSong, describe } from '../studio.js';
 import { art } from '../art.js';
 import { EDITORS } from '../config.js';
 import { clean, NAME_LENGTH } from '../songs.js';
@@ -49,8 +49,30 @@ export const ago = (at) => {
 // Songs as they were read, by what holds them; the page asks for the same ones often.
 const comps = new Map();
 export function compOf(song) {
-	if (!comps.has(song.payload)) comps.set(song.payload, readSong(song.payload).then((comp) => Object.assign(comp, { name: song.title })));
+	if (!comps.has(song.payload))
+		comps.set(song.payload, readSong(song.payload).then((comp) => {
+			const { style } = describe(comp);
+			styles.set(song.payload, style ? { id: comp.style, name: style } : null);
+			return Object.assign(comp, { name: song.title });
+		}));
 	return comps.get(song.payload);
+}
+
+// The kind of music a song is, as { id, name }: null if it is none in particular, undefined
+// until the song has been read.
+const styles = new Map();
+export const styleOf = (song) => styles.get(song.payload);
+
+// Reads the songs whose kind is not known, a few at a time so that nothing stands still.
+// True if there were any.
+export async function readStyles(songs) {
+	const left = songs.filter((song) => styleOf(song) === undefined);
+	for (let i = 0; i < left.length; i += 8) {
+		await Promise.allSettled(left.slice(i, i + 8).map(compOf));
+		for (const song of left.slice(i, i + 8)) if (styleOf(song) === undefined) styles.set(song.payload, null);
+		await new Promise((r) => setTimeout(r));
+	}
+	return left.length > 0;
 }
 
 // Draws pictures as they come into sight, the small ones after the large.
@@ -140,15 +162,18 @@ export class Tile {
 	constructor(page, song, { playlist }) {
 		this.page = page;
 		this.song = song;
+		compOf(song).then(() => this.update(), () => null);
 		this.glyph = h('span', { class: 'glyph' });
 		this.play = h('button', { class: 'face', onclick: () => page.press(song, playlist()) }, cover(song, 220, { unreadable: () => page.unreadable(song) }), this.glyph);
 		this.counts = h('span', { class: 'counts' });
 		this.more = h('span', { class: 'more' });
 		this.who = h('span', {});
-		this.el = h('article', { class: 'tile' }, this.play, link(page, { song: song.key }, { class: 'title' }, song.title), h('div', { class: 'under' }, this.who, this.more, this.counts));
+		this.style = h('span', { class: 'style' });
+		this.el = h('article', { class: 'tile' }, this.play, link(page, { song: song.key }, { class: 'title' }, song.title), this.style, h('div', { class: 'under' }, this.who, this.more, this.counts));
 	}
 
-	update({ more = 0 } = {}) {
+	update({ more = this.count || 0 } = {}) {
+		this.count = more;
 		const { page, song } = this;
 		const on = page.current?.key === song.key && (page.player.playing || page.player.waiting);
 		this.el.classList.toggle('on', on);
@@ -160,9 +185,11 @@ export class Tile {
 		}
 		const likes = page.songs.likesOf(song);
 		const remixes = page.songs.remixesOf(song.key).length;
-		const key = [likes, remixes, more, known(page, song.pubkey, song)].join();
+		const style = styleOf(song);
+		const key = [likes, remixes, more, style?.id, known(page, song.pubkey, song)].join();
 		if (key === this.key) return this.el;
 		this.key = key;
+		this.style.replaceChildren(...(style ? [link(page, { fresh: true, style: style.id }, { title: `more ${style.name}` }, style.name)] : []));
 		this.who.replaceChildren(person(page, song.pubkey, song, { size: 18 }));
 		this.more.replaceChildren(...(more ? [link(page, { by: song.pubkey }, { title: `${many(more, 'more song')} by them` }, `+${more}`)] : []));
 		this.counts.replaceChildren(...[likes ? h('span', { title: many(likes, 'like') }, icon('heart'), likes) : null, remixes ? h('span', { title: many(remixes, 'remix', 'remixes') }, icon('remix'), remixes) : null].filter(Boolean));

@@ -36,6 +36,17 @@ jobs:
           ITCH_API_KEY: ${{ secrets.ITCH_API_KEY }}
           CLAIM_SECRET: ${{ secrets.CLAIM_SECRET }}
       - run: node tools/collect.mjs
+      # The studio and the covers are part of the site, so news there is news here. What the site
+      # was last made of is written on it.
+      - name: see what the others have
+        id: others
+        run: |
+          made() { git ls-remote "https://github.com/TheSeekerGame/$1" refs/heads/main | cut -f1; }
+          now="$(made seeker-audio) $(made seeker-art)"
+          home=$(node --input-type=module -e "console.log((await import('./js/config.js')).HOME)")
+          last=$(curl -sfL --max-time 20 "${home}made-of.txt?$GITHUB_RUN_ID" || echo unknown)
+          echo "$now, was $last"
+          if [ ${#now} = 81 ] && [ "$last" != unknown ] && [ "$now" != "$last" ]; then echo 'go=yes' >> "$GITHUB_OUTPUT"; fi
       - name: keep what is new
         id: keep
         run: |
@@ -47,15 +58,21 @@ jobs:
             echo 'go=yes' >> "$GITHUB_OUTPUT"
           fi
           # Nothing is put online where nothing changed, unless somebody asked for it.
-          if [ "$BY" != 'github-actions[bot]' ] && [ "$EVENT" != schedule ]; then echo 'go=yes' >> "$GITHUB_OUTPUT"; fi
+          if [ "$OTHERS" ] || { [ "$BY" != 'github-actions[bot]' ] && [ "$EVENT" != schedule ]; }; then echo 'go=yes' >> "$GITHUB_OUTPUT"; fi
         env:
           BY: ${{ github.actor }}
+          OTHERS: ${{ steps.others.outputs.go }}
           EVENT: ${{ github.event_name }}
       - if: steps.keep.outputs.go
         run: |
           mkdir site && cp -r index.html 404.html favicon.png og.png LICENSE css js data site/
           git clone -q --depth 1 https://github.com/TheSeekerGame/seeker-audio ../seeker-audio
           git clone -q --depth 1 https://github.com/TheSeekerGame/seeker-art ../seeker-art
+          # On its own domain everything is one site.
+          mkdir site/seeker-audio site/seeker-art
+          (cd ../seeker-audio && cp -r index.html 404.html favicon.png og.png LICENSE* css js worklet v2 "$OLDPWD/site/seeker-audio/" && rm -rf "$OLDPWD/site/seeker-audio/v2/tests" "$OLDPWD/site/seeker-audio/v2/tools")
+          (cd ../seeker-art && git archive HEAD | tar -x -C "$OLDPWD/site/seeker-art" && rm -rf "$OLDPWD/site/seeker-art/tests" "$OLDPWD/site/seeker-art/tools")
+          printf '%s %s' "$(git -C ../seeker-audio rev-parse HEAD)" "$(git -C ../seeker-art rev-parse HEAD)" > site/made-of.txt
       - if: steps.keep.outputs.go
         uses: actions/cache/restore@v6
         with:

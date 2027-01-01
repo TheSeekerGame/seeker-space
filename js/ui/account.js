@@ -2,7 +2,7 @@
 // so whoever loses it cannot be let in again.
 
 import { h, modal, toast } from '../studio.js';
-import { HOME } from '../config.js';
+import { HOME, BEFORE, MOVED } from '../config.js';
 import { button } from './parts.js';
 
 // In groups, to be written down without getting lost.
@@ -65,6 +65,28 @@ export function openLogout(page) {
 	]);
 }
 
+// Accounts made before this had its domain are kept for the old address. They are asked for
+// there, and taken only when they were asked for.
+const ASKED = 'seeker-space.asked';
+
+function fetchOld() {
+	sessionStorage.setItem(ASKED, '1');
+	location.assign(BEFORE);
+}
+
+export function takeOld(page) {
+	const found = /^#account=(.*)$/.exec(location.hash);
+	if (!found) return;
+	history.replaceState(history.state, '', location.pathname + location.search);
+	if (!sessionStorage.getItem(ASKED)) return;
+	sessionStorage.removeItem(ASKED);
+	let old = null;
+	try {
+		old = JSON.parse(decodeURIComponent(found[1]));
+	} catch {}
+	toast(old && page.me.take(old) ? 'your account is here' : 'no account at the old address in this browser');
+}
+
 export function openLogin(page) {
 	const { me } = page;
 	const input = h('input', { type: 'password', name: 'password', placeholder: 'your key', autocomplete: 'current-password', spellcheck: false, 'aria-label': 'your key' });
@@ -78,7 +100,7 @@ export function openLogin(page) {
 	modal([
 		h('h2', {}, 'log in'),
 		h('form', { class: 'row', onsubmit: (e) => (e.preventDefault(), enter(input.value)) }, input, h('button', { class: 'btn primary', type: 'submit' }, 'log in')),
-		h('div', { class: 'actions left' }, button(null, 'open the file', () => file.click()), file, globalThis.nostr ? button(null, 'use my Nostr extension', () => me.useExtension().then(() => (location.assign(page.address({ you: true })), location.reload()), () => toast('the extension gave no key'))) : null),
+		h('div', { class: 'actions left' }, button(null, 'open the file', () => file.click()), file, globalThis.nostr ? button(null, 'use my Nostr extension', () => me.useExtension().then(() => (location.assign(page.address({ you: true })), location.reload()), () => toast('the extension gave no key'))) : null, MOVED ? button(null, 'from the old address', fetchOld, { title: 'made here before seekerspace.net, in this browser' }) : null),
 	]);
 	input.focus();
 }

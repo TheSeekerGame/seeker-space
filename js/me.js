@@ -138,6 +138,15 @@ export class Me {
 		this.pubkey = null;
 	}
 
+	// Becomes who somebody was at the address this had before.
+	take({ secret, extension, name, safe } = {}) {
+		if (!isSecret(secret) && !/^[0-9a-f]{64}$/.test(extension || '')) return false;
+		this.leave();
+		this.save({ ...(isSecret(secret) ? { secret } : { extension }), name: clean(name, NAME_LENGTH), safe: !!safe });
+		this.pubkey = this.saved.secret ? publicKey(secret) : extension;
+		return true;
+	}
+
 	// Becomes whoever has this key, which may stand among other words. False if there is none.
 	become(text) {
 		const key = /nsec1[02-9ac-hj-np-z]{58}/i.exec(String(text || '').replace(/\s+/g, ''))?.[0];
