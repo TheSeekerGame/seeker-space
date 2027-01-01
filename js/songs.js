@@ -166,6 +166,13 @@ export function messageOf(event, topic) {
 const PER_MINUTE = 8;
 const MESSAGES_KEPT = 300;
 const PROFILES_KEPT = 5000;
+// More songs than this in a row by one person, liked by nobody, are told of as so many more.
+const IN_A_ROW = 6;
+// What makes a song trend: after how long a like is worth half, and a new song nothing more.
+const LIKE_HALF_S = 3 * 86400;
+const NEW_S = 3 * 86400;
+const NEW_WORTH = 0.75;
+const REMIX_WORTH = 1.5;
 
 export class Songs {
 	constructor({ topic, editors = [], reserved = [], given = {} }) {
@@ -180,7 +187,7 @@ export class Songs {
 		this.names = new Map();
 		this.profiles = new Map();
 		this.messages = new Map();
-		// address → (who → the event that says so)
+		// address → (who → the event that says so, and when)
 		this.likes = new Map();
 		this.gone = new Map();
 		this.lists = new Map();
@@ -209,7 +216,7 @@ export class Songs {
 		const news =
 			event.kind === KIND.song ? this.takeProfile(event) || this.takeSong(event)
 			: event.kind === KIND.message ? this.takeMessage(event)
-			: event.kind === KIND.like ? this.takeLike(tagsOf(event, 'a').at(-1), event.pubkey, event.id)
+			: event.kind === KIND.like ? this.takeLike(tagsOf(event, 'a').at(-1), event.pubkey, event.id, event.created_at)
 			: event.kind === KIND.gone ? this.takeGone(event)
 			: event.kind === KIND.name ? this.takeName(event)
 			: event.kind === KIND.list ? this.takeList(event)
@@ -247,13 +254,23 @@ export class Songs {
 		return true;
 	}
 
-	takeLike(address, who, id) {
+	takeLike(address, who, id, at = 0) {
 		if (!address?.startsWith(`${KIND.song}:`) || this.gone.has(id)) return false;
 		if (!this.likes.has(address)) this.likes.set(address, new Map());
 		const all = this.likes.get(address);
-		if (all.has(who)) return false;
-		all.set(who, id);
+		const have = all.get(who);
+		if (have && (have.id !== id || have.at >= at)) return false;
+		all.set(who, { id, at });
 		return true;
+	}
+
+	// Puts back what was there before a like, or a like taken back, that nobody took in.
+	putLike(song, who, was) {
+		const all = this.likes.get(song.address);
+		if (was) this.gone.delete(was.id);
+		if (was) all?.set(who, was);
+		else all?.delete(who);
+		this.changed();
 	}
 
 	// Whoever said something may take it back.
@@ -276,7 +293,7 @@ export class Songs {
 				news = true;
 			}
 			for (const all of this.likes.values()) {
-				if (all.get(event.pubkey) !== id) continue;
+				if (all.get(event.pubkey)?.id !== id) continue;
 				all.delete(event.pubkey);
 				this.gone.set(id, event.created_at);
 				news = true;
@@ -415,17 +432,54 @@ export class Songs {
 		return this.shown.sort((a, b) => b.at - a.at);
 	}
 
-	// The newest song of everyone, with how many more there are: nobody fills the page. Of
-	// those that `wanted` says yes to.
-	fresh(wanted = () => true) {
-		const all = new Map();
-		for (const song of this.newest()) {
-			if (!wanted(song)) continue;
-			const have = all.get(song.pubkey);
-			if (have) have.more++;
-			else all.set(song.pubkey, { song, more: 0 });
+	// Every song, the newest first. What the house put here to begin with comes under what
+	// people made, in the order the house gave it.
+	latest() {
+		const first = this.picks().filter((s) => this.editors.has(s.pubkey));
+		const base = new Set(first);
+		return [...this.newest().filter((s) => !base.has(s)), ...first];
+	}
+
+	// The most liked of all time. Of two with as many likes, the newer.
+	top() {
+		const likes = new Map(this.shown.map((s) => [s, this.likesOf(s)]));
+		return this.latest().sort((a, b) => likes.get(b) - likes.get(a));
+	}
+
+	// What is liked now: a like counts half as much three days later, and half of that after
+	// three more. To be remixed counts for more than a like, and a song that just came out
+	// gets a little of its own, so that it is heard at all. Nobody counts for their own songs.
+	trending(now = Date.now() / 1000) {
+		const score = new Map();
+		const add = (song, worth) => score.set(song, (score.get(song) || 0) + worth);
+		const faded = (at) => 2 ** (-Math.max(0, now - at) / LIKE_HALF_S);
+		const hidden = this.listed(HIDDEN);
+		const remixed = new Set();
+		for (const song of this.shown) {
+			add(song, NEW_WORTH * Math.max(0, 1 - Math.max(0, now - song.at) / NEW_S));
+			for (const [who, { at }] of this.likes.get(song.address) || []) if (who !== song.pubkey && !hidden.has(who)) add(song, faded(at));
+			const of = this.get(song.from);
+			const once = `${song.pubkey} ${song.from}`;
+			if (!of || of.pubkey === song.pubkey || remixed.has(once)) continue;
+			remixed.add(once);
+			add(of, REMIX_WORTH * faded(song.at));
 		}
-		return [...all.values()];
+		return this.latest().sort((a, b) => score.get(b) - score.get(a));
+	}
+
+	// Songs for a page: [{ song, more }]. Nobody fills it: of many in a row by one person that
+	// no one liked, the first few are there, with how many more there are.
+	folded(list) {
+		const out = [];
+		let row = 0;
+		for (const song of list) {
+			const last = out.at(-1);
+			const plain = !this.editors.has(song.pubkey) && !this.likesOf(song);
+			row = plain ? (last?.song.pubkey === song.pubkey ? row + 1 : 1) : 0;
+			if (row > IN_A_ROW) last.more++;
+			else out.push({ song, more: 0 });
+		}
+		return out;
 	}
 
 	by(pubkey) {
@@ -444,7 +498,10 @@ export class Songs {
 	}
 
 	likesOf(song) {
-		return this.likes.get(song.address)?.size || 0;
+		const all = this.likes.get(song.address);
+		if (!all?.size) return 0;
+		const hidden = this.listed(HIDDEN);
+		return [...all.keys()].filter((who) => !hidden.has(who)).length;
 	}
 
 	likedBy(song, pubkey) {
@@ -483,7 +540,7 @@ export class Songs {
 			lists,
 			profiles: [...this.profiles.values()].map((p) => p.event).sort((a, b) => b.created_at - a.created_at).slice(0, PROFILES_KEPT),
 			names: Object.fromEntries([...this.names].filter(([who]) => people.has(who)).sort().map(([who, { name, at }]) => [who, [name, at]])),
-			likes: Object.fromEntries([...this.likes].filter(([a, all]) => all.size && this.byAddress.has(a)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([a, all]) => [a, Object.fromEntries([...all].sort())])),
+			likes: Object.fromEntries([...this.likes].filter(([a, all]) => all.size && this.byAddress.has(a)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([a, all]) => [a, Object.fromEntries([...all].sort(([a], [b]) => (a < b ? -1 : 1)).map(([who, { id, at }]) => [who, [id, at]]))])),
 			gone: Object.fromEntries([...this.gone].filter(([a]) => a.includes(':')).sort()),
 			held: Object.fromEntries([...this.held].sort(([a], [b]) => (a < b ? -1 : 1)).map(([look, { who, left }]) => [look, left ? [who, left] : [who]])),
 		};
@@ -494,7 +551,7 @@ export class Songs {
 		for (const [a, at] of Object.entries(gone)) this.gone.set(a, Math.max(at, this.gone.get(a) || 0));
 		for (const event of [...songs, ...lists, ...profiles]) this.take(event);
 		for (const [who, [name, at]] of Object.entries(names)) if ((this.names.get(who)?.at || 0) < at) this.names.set(who, { name, at });
-		for (const [a, all] of Object.entries(likes)) for (const [who, id] of Object.entries(all)) this.takeLike(a, who, id);
+		for (const [a, all] of Object.entries(likes)) for (const [who, like] of Object.entries(all)) this.takeLike(a, who, ...[like].flat());
 		this.changed();
 	}
 }

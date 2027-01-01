@@ -72,12 +72,12 @@ test('remixes know where they come from, however long the way', async () => {
 	assert.ok(s.rootsOf(s.get(c.key)).length < 4);
 });
 
-test('one person is one song on the page of new ones, and likes count once', async () => {
+test('nobody fills the page, and likes count once', async () => {
 	const s = store();
 	for (let i = 0; i < 40; i++) s.take(await song(ana, { title: `n ${i}` }, now - i));
 	const one = await song(bo, { mark: 'solo' }, now - 500);
 	s.take(one);
-	assert.deepEqual(s.fresh().map((x) => x.more), [39, 0]);
+	assert.deepEqual(s.folded(s.latest()).map((x) => x.more), [0, 0, 0, 0, 0, 34, 0]);
 	const address = `${KIND.song}:${publicKey(bo)}:solo`;
 	const like = await signEvent({ kind: KIND.like, content: '+', tags: [['a', address]] }, ana);
 	const again = await signEvent({ kind: KIND.like, content: '+', tags: [['a', address]], created_at: now - 3 }, ana);
@@ -88,6 +88,53 @@ test('one person is one song on the page of new ones, and likes count once', asy
 	assert.equal(s.likesOf(target), 1);
 	s.take(await signEvent({ kind: KIND.gone, tags: [['e', like.id]] }, ana));
 	assert.equal(s.likesOf(target), 0);
+});
+
+test('latest, top, and trending', async () => {
+	const s = store();
+	const day = 86400;
+	const like = (x, who, at) => signEvent({ kind: KIND.like, content: '+', tags: [['a', x.address]], created_at: at }, who);
+	const put = async (who, mark, at, from) => {
+		const x = songOf(await song(who, { mark, from }, at), topic);
+		s.take(x.event);
+		return x;
+	};
+	const fans = Array.from({ length: 6 }, newSecret);
+	const house = [await put(editor, 'house1', now - 20 * day), await put(editor, 'house2', now - 10 * day)];
+	const old = await put(ana, 'olden', now - 60 * day);
+	const warm = await put(bo, 'warm', now - 8 * day);
+	const fresh = await put(bo, 'fresh', now - 600);
+	s.take(await signEvent({ kind: KIND.list, tags: [['d', PICKS], ...house.map((x) => ['a', x.address])] }, editor));
+	const order = (list) => list.map((x) => x.key.split('-')[0]);
+	// What the house began with is under everyone else's, in its own order.
+	assert.deepEqual(order(s.latest()), ['fresh', 'warm', 'olden', 'house1', 'house2']);
+	// Nobody liked anything yet: the new one is first everywhere.
+	assert.equal(order(s.top())[0], 'fresh');
+	assert.equal(order(s.trending(now))[0], 'fresh');
+	// Much liked long ago is on top; liked a little today is what trends.
+	for (const who of fans) s.take(await like(old, who, now - 50 * day));
+	for (const who of fans.slice(0, 2)) s.take(await like(warm, who, now - 3600));
+	assert.deepEqual(order(s.top()).slice(0, 3), ['olden', 'warm', 'fresh']);
+	assert.deepEqual(order(s.trending(now)).slice(0, 3), ['warm', 'fresh', 'olden']);
+	// One's own likes and remixes do not make a song trend; a remix by someone else does.
+	s.take(await like(fresh, bo, now));
+	assert.equal(order(s.trending(now))[0], 'warm');
+	await put(ana, 'mix1', now - 30 * day, house[1]);
+	const before = order(s.trending(now)).indexOf('house2');
+	await put(ana, 'mix2', now - 7200, house[0]);
+	assert.ok(order(s.trending(now)).indexOf('house1') < before);
+	// Who is hidden does not count, and the copy remembers when each like was given.
+	const copy = store();
+	copy.unpack(JSON.parse(JSON.stringify(s.pack())));
+	assert.deepEqual(order(copy.trending(now)), order(s.trending(now)));
+	s.take(await signEvent({ kind: KIND.list, tags: [['d', HIDDEN], ...fans.map((f) => ['p', publicKey(f)])] }, editor));
+	assert.equal(s.likesOf(old), 0);
+	// A copy from before likes had a time is still read, and a like that was not taken goes back.
+	const past = store();
+	past.unpack({ songs: [old.event], likes: { [old.address]: { [publicKey(bo)]: 'abc' } } });
+	assert.equal(past.likesOf(old), 1);
+	past.putLike(old, publicKey(bo), null);
+	assert.equal(past.likesOf(old), 0);
 });
 
 test('only editors pick and hide', async () => {

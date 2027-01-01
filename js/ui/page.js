@@ -8,7 +8,7 @@ import { Lock } from '../lock.js';
 import { Me } from '../me.js';
 import { Network } from '../network.js';
 import { icon, button, followUs, link, person, face, known, cover, ownCover, compOf, Tile } from './parts.js';
-import { Home } from './home.js';
+import { Home, WAYS } from './home.js';
 import { SongView } from './song.js';
 import { PersonView } from './person.js';
 import { StartView, takeOld } from './account.js';
@@ -34,6 +34,7 @@ export class Page {
 		this.lock = new Lock(this.player, { look: ownCover, play: () => this.current && !this.player.playing && this.press(this.current), next: () => this.next(), previous: () => this.next(-1) });
 		this.ticks = 0;
 		this.tiles = new Map();
+		this.liking = new Set();
 		this.main = h('main', {});
 		this.dot = h('i', { class: 'dot', hidden: true });
 		const you = h('a', { class: 'btn icon you', href: '?you', 'aria-label': 'you', title: 'you', onclick: (e) => (e.preventDefault(), this.go({ you: true })) });
@@ -88,14 +89,14 @@ export class Page {
 
 	// --- Where you are -----------------------------------------------------------------
 
-	address({ song, by, you, fresh, style, supporters, reports }) {
+	address({ song, by, you, way, style, supporters, reports }) {
 		const query = new URLSearchParams();
 		if (song) query.set('song', song);
 		if (by) query.set('by', encodeKey('npub', by));
 		if (style) query.set('style', style);
 		// What a developer set stays.
 		for (const keep of ['relays', 'topic', 'editors', 'claims', 'before']) if (new URLSearchParams(location.search).has(keep)) query.set(keep, new URLSearchParams(location.search).get(keep));
-		const text = [you ? 'you' : fresh ? 'new' : supporters ? 'supporters' : reports ? 'reports' : '', query.toString()].filter(Boolean).join('&');
+		const text = [you ? 'you' : way && way !== WAYS[0] ? way : supporters ? 'supporters' : reports ? 'reports' : '', query.toString()].filter(Boolean).join('&');
 		return text ? `?${text}` : location.pathname;
 	}
 
@@ -109,7 +110,7 @@ export class Page {
 		const song = query.get('song');
 		const by = query.has('you') ? 'me' : decodeKey('npub', query.get('by')) || null;
 		this.view?.leave?.();
-		this.view = isKey(song) ? new SongView(this, song) : by === 'me' && !this.me.pubkey ? new StartView(this) : by ? new PersonView(this, by) : query.has('supporters') ? new SupportersView(this) : query.has('reports') ? new ReportsView(this) : new Home(this, query.has('new'), /^[a-z]{1,20}$/.exec(query.get('style') || '')?.[0]);
+		this.view = isKey(song) ? new SongView(this, song) : by === 'me' && !this.me.pubkey ? new StartView(this) : by ? new PersonView(this, by) : query.has('supporters') ? new SupportersView(this) : query.has('reports') ? new ReportsView(this) : new Home(this, WAYS.find((way) => query.has(way)), /^[a-z]{1,20}$/.exec(query.get('style') || '')?.[0]);
 		this.main.replaceChildren(this.view.el);
 		scrollTo(0, 0);
 		this.update();
@@ -215,11 +216,15 @@ export class Page {
 	}
 
 	async like(song) {
+		// One press at a time.
+		if (this.liking.has(song.address)) return;
+		this.liking.add(song.address);
 		try {
 			await this.net.like(song);
 		} catch {
 			toast('no answer from the network — try again');
 		}
+		this.liking.delete(song.address);
 	}
 
 	share(song) {

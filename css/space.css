@@ -473,6 +473,16 @@ p a {
 	appearance: none;
 }
 
+@media (max-width: 360px) {
+	.ways {
+		gap: 4px;
+	}
+
+	.ways .seg > * {
+		padding: 5px 9px;
+	}
+}
+
 .styles:hover,
 .styles.on {
 	color: var(--text);
@@ -638,9 +648,49 @@ p a {
 	gap: 4px;
 }
 
-.counts svg {
+.counts svg,
+.under .heart svg {
 	width: 12px;
 	height: 12px;
+}
+
+.counts:empty {
+	display: none;
+}
+
+/* A like, given right there. */
+.under .heart {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--muted);
+}
+
+.counts:empty + .heart {
+	margin-left: auto;
+}
+
+.under .heart svg {
+	width: 14px;
+	height: 14px;
+}
+
+.under .heart.given {
+	color: var(--text);
+}
+
+/* Larger to a finger than it looks. */
+.under .heart::after {
+	content: '';
+	position: absolute;
+	inset: -12px -10px -14px -12px;
+}
+
+@media (hover: hover) {
+	.under .heart:hover {
+		color: var(--text);
+	}
 }
 
 .empty {

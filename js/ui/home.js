@@ -1,41 +1,41 @@
-// The front: picks, and everything new, all of it or one kind of music.
+// The front: every song, the latest first, or what is liked now, or most of all, and of each
+// all of it or one kind of music.
 
 import { h } from '../studio.js';
 import { button, link, fill, styleOf, readStyles } from './parts.js';
 
 const PAGE = 48;
+export const WAYS = ['latest', 'trending', 'top'];
 
 export class Home {
-	constructor(page, fresh, style = null) {
+	constructor(page, way = WAYS[0], style = null) {
 		this.page = page;
-		this.fresh = fresh;
+		this.way = way;
 		this.style = style;
 		this.count = PAGE;
 		this.grid = h('section', { class: 'grid' });
 		this.note = h('p', { class: 'empty' });
 		this.rest = button(null, 'more', () => ((this.count += PAGE), page.update()));
-		this.tabs = ['picks', 'new'].map((id) => link(page, { fresh: id === 'new', style }, {}, id));
-		this.seg = h('nav', { class: 'seg' }, ...this.tabs);
-		this.styles = h('select', { class: `styles ${style ? 'on' : ''}`, 'aria-label': 'style', onchange: () => page.go({ fresh, style: this.styles.value || null }) });
+		this.seg = h('nav', { class: 'seg' }, ...WAYS.map((id) => link(page, { way: id, style }, id === way ? { class: 'on', 'aria-current': 'true' } : {}, id)));
+		this.styles = h('select', { class: `styles ${style ? 'on' : ''}`, 'aria-label': 'style', onchange: () => page.go({ way, style: this.styles.value || null }) });
 		this.el = h('div', { class: 'home' }, h('div', { class: 'ways' }, this.seg, this.styles), this.grid, this.note, h('div', { class: 'center' }, this.rest));
 		this.playlist = this.playlist.bind(this);
 	}
 
-	// Everything there is to choose from, of any style.
+	// Everything there is, of any style, in its order.
 	get all() {
-		const { songs, me } = this.page;
-		const picks = songs.picks();
-		// Without picks there is only what is new.
-		this.any = picks.length > 0;
-		return this.any && !this.fresh ? picks : songs.newest().filter((song) => !me.muted.has(song.pubkey));
+		const { songs, me, net } = this.page;
+		let all = songs[this.way]();
+		if (this.way !== WAYS[0]) {
+			// Nothing moves away under a finger: the order stays until one comes back to it.
+			if (this.order) all = all.sort((a, b) => (this.order.get(a.key) ?? Infinity) - (this.order.get(b.key) ?? Infinity) || 0);
+			else if (net.settled) this.order = new Map(all.map((s, i) => [s.key, i]));
+		}
+		return all.filter((song) => !me.muted.has(song.pubkey));
 	}
 
 	get list() {
-		const all = this.all;
-		const wanted = (song) => !this.style || styleOf(song)?.id === this.style;
-		if (this.any && !this.fresh) return all.filter(wanted).map((song) => ({ song, more: 0 }));
-		const { muted } = this.page.me;
-		return this.page.songs.fresh((song) => !muted.has(song.pubkey) && wanted(song));
+		return this.page.songs.folded(this.all.filter((song) => !this.style || styleOf(song)?.id === this.style));
 	}
 
 	playlist() {
@@ -67,8 +67,6 @@ export class Home {
 		}
 		this.offer(all);
 		const list = this.list;
-		this.seg.hidden = !this.any;
-		this.tabs.forEach((tab, i) => tab.classList.toggle('on', this.fresh === !!i));
 		const tiles = list.slice(0, this.count).map(({ song, more }) => this.page.tile(song, this.playlist, { more }));
 		fill(this.grid, tiles);
 		this.rest.hidden = list.length <= this.count;

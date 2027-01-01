@@ -19,7 +19,6 @@ const ICONS = {
 	send: line('<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>'),
 	picture: line('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9.500" r="1.600"/><path d="m5 18 5-5 3 3 2.500-2.500L19 17"/>'),
 	pin: line('<path d="M9 4h6l-.8 6 3.300 3.500h-11L9.800 10z"/><path d="M12 13.500V20"/>'),
-	pick: line('<path d="m12 3.500 2.500 5.600 6 .6-4.500 4.100 1.300 6L12 16.700l-5.300 3.100 1.300-6L3.500 9.700l6-.6z"/>'),
 };
 
 export const icon = (name) => (ICONS[name] ? svg(ICONS[name]) : iconEl(name));
@@ -133,7 +132,7 @@ export const banner = (page, pubkey, profile = page.net.profile(pubkey)) => pict
 export const known = (page, pubkey, song = null) => [page.songs.nameOf(pubkey, song), page.songs.profiles.get(pubkey)?.at, !!page.net.supporters[pubkey]].join();
 
 // The Seeker's eye, by the names of the house and of those who gave something.
-export const eyeMark = (page, pubkey, gave = !!page.net.supporters[pubkey]) => (EDITORS.includes(pubkey) ? h('small', { class: 'mark', title: 'picks the songs' }, icon('roll')) : gave ? h('small', { class: 'mark', title: 'supporter' }, icon('roll')) : null);
+export const eyeMark = (page, pubkey, gave = !!page.net.supporters[pubkey]) => (EDITORS.includes(pubkey) ? h('small', { class: 'mark', title: 'SEEKER SPACE' }, icon('roll')) : gave ? h('small', { class: 'mark', title: 'supporter' }, icon('roll')) : null);
 
 // Someone's name, with the eye if they have it. `size` is for their picture.
 export function person(page, pubkey, song = null, { size = 0 } = {}) {
@@ -167,10 +166,11 @@ export class Tile {
 		this.glyph = h('span', { class: 'glyph' });
 		this.play = h('button', { class: 'face', onclick: () => page.press(song, playlist()) }, cover(song, 220, { unreadable: () => page.unreadable(song) }), this.glyph);
 		this.counts = h('span', { class: 'counts' });
+		this.heart = h('button', { class: 'heart', onclick: () => page.like(song) }, icon('heart'), h('span', {}));
 		this.more = h('span', { class: 'more' });
 		this.who = h('span', {});
 		this.style = h('span', { class: 'style' });
-		this.el = h('article', { class: 'tile' }, this.play, link(page, { song: song.key }, { class: 'title' }, song.title), this.style, h('div', { class: 'under' }, this.who, this.more, this.counts));
+		this.el = h('article', { class: 'tile' }, this.play, link(page, { song: song.key }, { class: 'title' }, song.title), this.style, h('div', { class: 'under' }, this.who, this.more, this.counts, this.heart));
 	}
 
 	update({ more = this.count || 0 } = {}) {
@@ -187,13 +187,17 @@ export class Tile {
 		const likes = page.songs.likesOf(song);
 		const remixes = page.songs.remixesOf(song.key).length;
 		const style = styleOf(song);
-		const key = [likes, remixes, more, style?.id, known(page, song.pubkey, song)].join();
+		const { way } = page.view || {};
+		page.mark(this.heart, song);
+		this.heart.lastChild.textContent = likes || '';
+		this.heart.title = likes ? many(likes, 'like') : 'like';
+		const key = [remixes, more, style?.id, way, known(page, song.pubkey, song)].join();
 		if (key === this.key) return this.el;
 		this.key = key;
-		this.style.replaceChildren(...(style ? [link(page, { fresh: true, style: style.id }, { title: `more ${style.name}` }, style.name)] : []));
+		this.style.replaceChildren(...(style ? [link(page, { way, style: style.id }, { title: `more ${style.name}` }, style.name)] : []));
 		this.who.replaceChildren(person(page, song.pubkey, song, { size: 18 }));
 		this.more.replaceChildren(...(more ? [link(page, { by: song.pubkey }, { title: `${many(more, 'more song')} by them` }, `+${more}`)] : []));
-		this.counts.replaceChildren(...[likes ? h('span', { title: many(likes, 'like') }, icon('heart'), likes) : null, remixes ? h('span', { title: many(remixes, 'remix', 'remixes') }, icon('remix'), remixes) : null].filter(Boolean));
+		this.counts.replaceChildren(...(remixes ? [h('span', { title: many(remixes, 'remix', 'remixes') }, icon('remix'), remixes)] : []));
 		return this.el;
 	}
 }

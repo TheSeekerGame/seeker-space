@@ -70,9 +70,10 @@ export class Network {
 		return this.songs.get(key);
 	}
 
-	// Signs and sends. Throws if nobody took it.
-	async say(draft) {
+	// Signs and sends. Throws if nobody took it. `before` is called once it is signed.
+	async say(draft, before = null) {
 		const event = await this.me.sign(draft);
+		before?.(event);
 		const { took, notes } = await this.relays.publish(event);
 		if (!took.length) throw new Error(notes.join('; ') || 'no relay answered');
 		this.known.add(event.id);
@@ -95,9 +96,13 @@ export class Network {
 	async like(song) {
 		this.me.begin();
 		const have = this.songs.likedBy(song, this.me.pubkey);
-		const event = await this.say(have ? { kind: KIND.gone, tags: [['e', have], ['k', String(KIND.like)], ['t', TOPIC]] } : { kind: KIND.like, content: '+', tags: [['e', song.event.id], ['a', song.address], ['p', song.pubkey], ['k', String(KIND.song)], ['t', TOPIC]] });
+		// It shows at once, and is put back if nobody took it.
+		const shown = (event) => this.songs.take(event);
+		const event = await this.say(have ? { kind: KIND.gone, tags: [['e', have.id], ['k', String(KIND.like)], ['t', TOPIC]] } : { kind: KIND.like, content: '+', tags: [['e', song.event.id], ['a', song.address], ['p', song.pubkey], ['k', String(KIND.song)], ['t', TOPIC]] }, shown).catch((error) => {
+			this.songs.putLike(song, this.me.pubkey, have);
+			throw error;
+		});
 		this.me.keep(event);
-		this.songs.take(event);
 	}
 
 	// Tells the editors about a song or a person.
