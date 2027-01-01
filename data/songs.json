@@ -1,5 +1,5 @@
 {
-"at":1798820671,
+"at":1798822174,
 "topic":"seeker-space",
 "songs":[
 {"content":"","created_at":1798820110,"id":"54c2bbade4140324898bb932550f59f35753452af33b60f5b166a8d67a55ac7e","kind":30078,"pubkey":"cc01c5cfe328c08d308d9afe6d598785a785cc0c66038d90a5957e0bc5b9f0ee","sig":"74b6d57a86231bd81c09881269f079ab7082578a4b8a18aaba23412633f5616cd1fe87dd8e519bcfa4dd94699258cc9fe21229ef24f9d140e841b46d26c8e71f","tags":[["d","eda8u6pg"],["t","seeker-space"],["title","test3"],["name","cccc"],["song","g3.0-42.h6rnud.tji2.zfZBLCsAwCETv4tqFnyTQXKX0JMW7F2sJ0jTdyENmxsETmKGfQD4CBfpOSMjIGwqhoDqLM2Fzrs4c3IJvjYamjr2kvSwzJ73M-b99srckb1l4NXnLO_Ojp863huYwMwSW54tqdgE"],["published_at","1798820110"],["art","a2.cp083058cx"],["from","xscbk5yj-7e9a4556"],["p","7e9a45561e4469a961cdf9777448e1cf797c09d2ae34743be531b6aa82fbee00"],["license","CC-BY-4.0"],["r","https://theseekergame.github.io/seeker-space/"],["alt","A song: test3 https://theseekergame.github.io/seeker-space/"]]},
@@ -35,5 +35,8 @@
 },
 "gone":{
 
+},
+"held":{
+"cccc":["cc01c5cfe328c08d308d9afe6d598785a785cc0c66038d90a5957e0bc5b9f0ee"]
 }
 }
