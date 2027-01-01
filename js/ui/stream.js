@@ -32,9 +32,10 @@ export class Stream {
 		this.lines = h('div', { class: 'lines', role: 'log' });
 		this.rows = new Map();
 		this.chip = h('div', { class: 'chip', hidden: true });
+		this.reChip = h('div', { class: 'chip re', hidden: true });
 		this.input = h('input', { type: 'text', maxlength: MESSAGE_LENGTH, placeholder: 'say something', 'aria-label': 'say something', autocomplete: 'off', enterkeyhint: 'send' });
 		this.add = h('button', { type: 'button', class: 'btn icon small', title: 'add the song that plays', 'aria-label': 'add the song that plays', onclick: () => this.attach(this.song ? null : page.current) }, icon('note'));
-		this.form = h('form', { onsubmit: (e) => (e.preventDefault(), this.send()) }, this.chip, h('div', { class: 'row' }, this.input, this.add, h('button', { class: 'btn icon small primary', 'aria-label': 'send' }, icon('send'))));
+		this.form = h('form', { onsubmit: (e) => (e.preventDefault(), this.send()), onkeydown: (e) => e.key === 'Escape' && this.re && (e.stopPropagation(), this.answer(null)) }, this.reChip, this.chip, h('div', { class: 'row' }, this.input, this.add, h('button', { class: 'btn icon small primary', 'aria-label': 'send' }, icon('send'))));
 		// Who talks has an account.
 		this.join = h('div', { class: 'join', hidden: true }, button('person', 'make an account to talk', () => openAccount(page, () => (page.update(), this.input.focus()))), button(null, 'log in', () => openLogin(page)));
 		this.closed = h('p', { class: 'muted', hidden: true }, 'the chat is closed for now');
@@ -84,6 +85,8 @@ export class Stream {
 		const { songs, net, me } = page;
 		const said = songs.said(me.muted);
 		const last = said.at(-1);
+		this.heard = new Map(said.map((m) => [m.id, m]));
+		this.shut = songs.listed(HIDDEN).has(CHAT);
 		if (this.open && last) this.look(last.at);
 		this.dot.hidden = this.open || !last || last.at <= (this.saved.seen || 0) || last.pubkey === me.pubkey;
 		if (!this.open) return;
@@ -91,7 +94,8 @@ export class Stream {
 		const low = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 60;
 		const rows = new Map();
 		for (const item of this.items) {
-			const key = [item.message?.id || item.number || item.songs.map((s) => s.event.id).join(), known(page, item.pubkey, item.songs?.[0]), item.message?.quoted && !!songs.byAddress.get(item.message.quoted), item.of && known(page, item.of.pubkey, item.of), net.isEditor].join(' ');
+			const re = this.heard.get(item.message?.re);
+			const key = [item.message?.id || item.number || item.songs.map((s) => s.event.id).join(), known(page, item.pubkey, item.songs?.[0]), item.message?.quoted && !!songs.byAddress.get(item.message.quoted), item.of && known(page, item.of.pubkey, item.of), re && known(page, re.pubkey, re), item.message && this.shut, net.isEditor].join(' ');
 			rows.set(key, this.rows.get(key) || this.row(item));
 		}
 		const list = [...rows.values()];
@@ -100,7 +104,7 @@ export class Stream {
 			if (low || !this.rows.size) this.down();
 		}
 		this.rows = rows;
-		const shut = songs.listed(HIDDEN).has(CHAT);
+		const { shut } = this;
 		const nobody = !me.name && !songs.ownName(me.pubkey);
 		this.form.hidden = shut || nobody;
 		// Somebody who just logged in is not asked before it is known who they are.
@@ -133,7 +137,9 @@ export class Stream {
 			const song = page.songs.byAddress.get(message.quoted);
 			const own = pubkey === page.me.pubkey;
 			const act = own || page.net.isEditor ? h('button', { class: 'act', 'aria-label': 'take it away', onclick: () => this.takeAway(message, own) }, iconEl('close')) : null;
-			return h('div', { class: 'line-of said' }, pic, h('div', {}, h('p', { class: 'by' }, who, time, act), message.text ? h('p', { class: 'text' }, message.text) : null, song ? this.little(song) : null));
+			const re = this.heard.get(message.re);
+			const reply = this.shut ? null : h('button', { class: 'reply', 'aria-label': `reply to ${page.songs.nameOf(pubkey, message)}`, onclick: () => this.answer(message) }, 'reply');
+			return h('div', { class: 'line-of said', 'data-id': message.id }, pic, h('div', {}, h('p', { class: 'by' }, who, time, reply, act), re ? this.quote(re) : null, message.text ? h('p', { class: 'text' }, message.text) : null, song ? this.little(song) : null));
 		}
 		if (item.number) return h('div', { class: 'line-of' }, pic, h('div', {}, h('p', { class: 'by' }, who, h('span', {}, 'supports SEEKER SPACE'), time)));
 		const { songs, of } = item;
@@ -154,6 +160,33 @@ export class Stream {
 		const box = modal([h('h2', {}, this.page.songs.nameOf(message.pubkey, message)), h('p', {}, message.text), h('div', { class: 'actions' }, button(null, 'hide the message', () => (box.close(), net.list(HIDDEN, 'e', message.id).catch(no))), button(null, 'hide the person', () => (box.close(), net.list(HIDDEN, 'p', message.pubkey).catch(no))))]);
 	}
 
+	// What a message answers, which leads to it.
+	quote(re) {
+		const { songs, me } = this.page;
+		return h('button', { class: `quote ${re.pubkey === me.pubkey ? 'to-me' : ''}`, onclick: () => this.find(re.id) }, ...this.gist(re, songs));
+	}
+
+	gist(message, songs = this.page.songs) {
+		return [h('b', {}, songs.nameOf(message.pubkey, message)), h('span', {}, message.text || songs.byAddress.get(message.quoted)?.title || 'a song')];
+	}
+
+	find(id) {
+		const el = this.lines.querySelector(`[data-id="${id}"]`);
+		if (!el) return;
+		el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+		el.animate([{ background: '#26262c' }, { background: '#26262c', offset: 0.5 }, { background: 'transparent' }], 1600);
+	}
+
+	// What is said next answers this message, or nothing.
+	answer(message) {
+		const { page } = this;
+		if (message && !page.me.name && !page.songs.ownName(page.me.pubkey)) return openAccount(page, () => (page.update(), this.answer(message)));
+		this.re = message;
+		this.reChip.hidden = !message;
+		this.reChip.replaceChildren(...(message ? [icon('reply'), h('span', { class: 'gist' }, ...this.gist(message)), h('button', { type: 'button', 'aria-label': 'no reply', onclick: () => this.answer(null) }, iconEl('close'))] : []));
+		if (message) this.input.focus();
+	}
+
 	// A song to go along with what is said.
 	attach(song) {
 		this.song = song;
@@ -164,7 +197,7 @@ export class Stream {
 	}
 
 	async send() {
-		const { page, song } = this;
+		const { page, song, re } = this;
 		const text = this.input.value.trim();
 		if (!text && !song) return this.input.focus();
 		const here = /(?:[?&]song=|\/s\/)([a-z0-9]{4,24}-[0-9a-f]{8})/.exec(text);
@@ -178,13 +211,15 @@ export class Stream {
 		this.sent = Date.now();
 		this.input.value = '';
 		this.attach(null);
+		this.answer(null);
 		try {
-			await page.net.tell({ text, song });
+			await page.net.tell({ text, song, re });
 			this.down();
 		} catch (error) {
 			console.warn('chat', error);
 			this.input.value = text;
 			if (song) this.attach(song);
+			if (re) this.answer(re);
 			toast('no answer from the network — try again');
 		}
 		this.input.focus();

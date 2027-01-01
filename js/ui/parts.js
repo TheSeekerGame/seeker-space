@@ -14,6 +14,7 @@ const ICONS = {
 	next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.500v13l9.500-6.500z" fill="currentColor"/><path d="M18 5.500v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
 	person: line('<circle cx="12" cy="8.500" r="3.800"/><path d="M4.800 20c.8-3.800 3.700-5.800 7.200-5.800s6.400 2 7.200 5.800"/>'),
 	talk: line('<path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 0 1 4 13.500z"/>'),
+	reply: line('<path d="m9 7-5 5 5 5"/><path d="M4 12h9.500a6.500 6.500 0 0 1 6.500 6.500"/>'),
 	note: line('<path d="M9.500 17.500V5.500l9-2v12"/><circle cx="7" cy="17.500" r="2.500"/><circle cx="16" cy="15.500" r="2.500"/>'),
 	send: line('<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>'),
 	picture: line('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9.500" r="1.600"/><path d="m5 18 5-5 3 3 2.500-2.500L19 17"/>'),

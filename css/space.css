@@ -1099,6 +1099,71 @@ p a {
 	overflow-wrap: anywhere;
 }
 
+.line-of .reply {
+	position: relative;
+	font-size: 10px;
+	line-height: 17px;
+	color: var(--muted);
+}
+
+/* Larger to a finger than it looks. */
+.line-of .reply::after {
+	content: '';
+	position: absolute;
+	inset: -12px -8px;
+}
+
+/* What a message answers. */
+.quote,
+.gist {
+	display: flex;
+	gap: 7px;
+	min-width: 0;
+	white-space: nowrap;
+	color: var(--muted);
+	font-weight: 400;
+}
+
+.quote {
+	width: 100%;
+	margin: -2px 0 2px;
+	padding: 1px 0 1px 9px;
+	border-left: 2px solid var(--line-3);
+	font-size: 11px;
+	text-align: left;
+}
+
+.quote.to-me {
+	border-color: var(--white);
+}
+
+.quote b,
+.gist b {
+	flex: none;
+	max-width: 45%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-weight: 400;
+	color: var(--text-2);
+}
+
+.quote span,
+.gist span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.gist {
+	flex: 1;
+}
+
+@media (hover: hover) {
+	.line-of .reply:hover,
+	.quote:hover {
+		color: var(--text);
+	}
+}
+
 .line-of .act {
 	display: none;
 	color: var(--muted);

@@ -140,12 +140,12 @@ export function profileOf(event, topic) {
 }
 
 // Something said in the chat. Links stay out of it, except to a song here, which goes along
-// as a song.
-export function messageDraft({ topic, text, name, song = null, link = '' }) {
+// as a song. `re` is the message it answers.
+export function messageDraft({ topic, text, name, song = null, link = '', re = null }) {
 	return {
 		kind: KIND.message,
 		content: [clean(text, MESSAGE_LENGTH), song && link].filter(Boolean).join('\n'),
-		tags: [['t', topic], ...(name ? [['name', clean(name, NAME_LENGTH)]] : []), ...(song ? [['q', song.address]] : [])],
+		tags: [['t', topic], ...(name ? [['name', clean(name, NAME_LENGTH)]] : []), ...(song ? [['q', song.address]] : []), ...(re ? [['q', re.id, '', re.pubkey]] : [])],
 	};
 }
 
@@ -154,10 +154,12 @@ export const hasLink = (text) => String(text).search(LINKS) >= 0;
 
 export function messageOf(event, topic) {
 	if (event.kind !== KIND.message || !tagsOf(event, 't').includes(topic) || event.content.length > 2000) return null;
-	const quoted = tagOf(event, 'q');
+	const quotes = tagsOf(event, 'q');
+	const quoted = quotes.find((q) => q.startsWith(`${KIND.song}:`)) || null;
+	const re = quotes.find((q) => /^[0-9a-f]{64}$/.test(q)) || null;
 	const text = clean(event.content.replace(LINKS, ' '), MESSAGE_LENGTH);
 	if (!text && !quoted) return null;
-	return { id: event.id, pubkey: event.pubkey, text, name: clean(tagOf(event, 'name'), NAME_LENGTH), quoted: quoted?.startsWith(`${KIND.song}:`) ? quoted : null, at: event.created_at };
+	return { id: event.id, pubkey: event.pubkey, text, name: clean(tagOf(event, 'name'), NAME_LENGTH), quoted, re, at: event.created_at };
 }
 
 // Nobody is heard more often than this in a minute, and no more is kept than this.

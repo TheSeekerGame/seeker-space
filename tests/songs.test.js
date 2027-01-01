@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Songs, songDraft, songOf, clean, profileDraft, cleanLink, messageDraft, hasLink, KIND, PICKS, HIDDEN, CHAT } from '../js/songs.js';
+import { Songs, songDraft, songOf, clean, profileDraft, cleanLink, messageDraft, messageOf, hasLink, KIND, PICKS, HIDDEN, CHAT } from '../js/songs.js';
 import { signEvent } from '../js/nostr/event.js';
 import { newSecret, publicKey } from '../js/nostr/secp.js';
 import { downloadKey, newClaimKeys, seal, unseal } from '../js/claim.js';
@@ -154,6 +154,11 @@ test('the chat: plain words, songs of this place, no links, no flood', async () 
 	for (let i = 0; i < 30; i++) s.take(await say(ana, { text: `n ${i}` }, now - 40 + i));
 	assert.equal(s.said().filter((m) => m.pubkey === publicKey(ana)).length, 8);
 	assert.equal(s.said(new Set([publicKey(ana)])).length, 1);
+	// An answer knows what it answers, with a song along or without.
+	const answer = messageOf(await say(ana, { text: 'yes', song: a, re: { id: one.id, pubkey: one.pubkey } }), topic);
+	assert.deepEqual([answer.re, answer.quoted, answer.text], [one.id, a.address, 'yes']);
+	assert.equal(messageOf(await say(ana, { text: 'yes', re: { id: one.id, pubkey: one.pubkey } }), topic).quoted, null);
+	assert.equal(messageOf(await say(ana, { text: 'yes', re: { id: 'x"]', pubkey: '' } }), topic).re, null);
 	// Taken back by whoever said it, and by nobody else.
 	const gone = (who) => signEvent({ kind: KIND.gone, tags: [['e', one.id]] }, who);
 	s.take(await gone(ana));

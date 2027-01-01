@@ -18,7 +18,7 @@ There is no server and no account.
 - **Links show the cover.** The same workflow makes a page for each song, `s/<song>/`, with a picture drawn from its cover and its name ([tools/pages.mjs](tools/pages.mjs)). It only takes whoever opens it to the song.
 - **Sound and videos** come from the studio, through one file made for other pages: [`v2/js/embed.js`](https://github.com/TheSeekerGame/seeker-audio/blob/main/v2/js/embed.js).
 - **Pictures** come from [SEEKER ART](https://github.com/TheSeekerGame/seeker-art) in the same way. A cover, a profile picture, and a background are a few characters each, and your device draws them, so nothing is uploaded.
-- **The chat** is on the relays only and is not kept here. Links stay out of it, except to songs. Editors can hide a message or a person, or close the chat; anyone can mute anyone for themselves.
+- **The chat** is on the relays only and is not kept here. Links stay out of it, except to songs. *reply* answers a message, and what it answers is shown above it. Editors can hide a message or a person, or close the chat; anyone can mute anyone for themselves.
 - **Picks** are a list signed by the editors in [js/config.js](js/config.js). They cannot be bought.
 - **Supporters** are those who [donated](https://c12hz.itch.io/donation) and pasted their download link. They have the Seeker's eye by their name, the name for themselves, a ring around their picture, and an animated background. No song and no tool is locked behind it. The link is encrypted in the browser, so that only the workflow can read it, and checked with itch.io.
 
@@ -37,7 +37,7 @@ Kind `30078`, one per song, replaced when it is renamed:
 | `art` | its cover, as a SEEKER ART code; without one it gets a cover of its own |
 | `license` | `CC-BY-4.0` |
 
-A profile is also kind `30078`, with `d` `seeker-space-profile`, `t` `seeker-space-profile`, and `name`, `about`, `link`, `face`, `banner`, and `pin` (the song that comes first). A chat message is kind `9` with `t` `seeker-space`, and `q` for a song that goes along.
+A profile is also kind `30078`, with `d` `seeker-space-profile`, `t` `seeker-space-profile`, and `name`, `about`, `link`, `face`, `banner`, and `pin` (the song that comes first). A chat message is kind `9` with `t` `seeker-space`, and `q` for a song that goes along and for the message it answers.
 
 Any Nostr client can read and write these. What is not valid is ignored.
 

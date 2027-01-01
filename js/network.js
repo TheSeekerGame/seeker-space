@@ -122,9 +122,9 @@ export class Network {
 		if (name) this.me.name = name;
 	}
 
-	async tell({ text, song }) {
+	async tell({ text, song, re }) {
 		const link = song ? `${location.origin}${location.pathname}?song=${song.key}` : '';
-		this.songs.take(await this.say(messageDraft({ topic: TOPIC, text, song, link, name: this.me.name })));
+		this.songs.take(await this.say(messageDraft({ topic: TOPIC, text, song, link, re, name: this.me.name })));
 	}
 
 	async untell(message) {
