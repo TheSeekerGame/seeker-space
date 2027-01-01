@@ -1,7 +1,7 @@
 // Brings in what is known: first the copy kept with the page, which is there at once, then
 // whatever the relays have that is newer. And says things for you.
 
-import { RELAYS, TOPIC, EDITORS, CLAIM_KEY } from './config.js';
+import { RELAYS, TOPIC, EDITORS, RESERVED, GIVEN, CLAIM_KEY } from './config.js';
 import { Relays } from './nostr/relays.js';
 import { isTrue } from './nostr/event.js';
 import { Songs, KIND, PICKS, HIDDEN, CHAT, songDraft, profileDraft, messageDraft } from './songs.js';
@@ -13,7 +13,7 @@ const OVERLAP_S = 3 * 86400;
 export class Network {
 	constructor(me) {
 		this.me = me;
-		this.songs = new Songs({ topic: TOPIC, editors: EDITORS });
+		this.songs = new Songs({ topic: TOPIC, editors: EDITORS, reserved: RESERVED, given: GIVEN });
 		this.supporters = {};
 		// True once everyone has been asked.
 		this.settled = false;
@@ -38,6 +38,7 @@ export class Network {
 				{ kinds: [KIND.song], '#t': [`${TOPIC}-profile`], ...since, limit: 500 },
 				{ kinds: [KIND.like, KIND.gone], '#t': [TOPIC], ...since, limit: 2000 },
 				{ kinds: [KIND.message], '#t': [TOPIC], limit: 200 },
+				...(this.isEditor ? [{ kinds: [KIND.report], '#t': [TOPIC], limit: 500 }] : []),
 				...(EDITORS.length ? [{ kinds: [KIND.list], authors: EDITORS, '#d': [PICKS, HIDDEN] }] : []),
 			],
 			{ onEvent: (e) => this.hear(e), onDone: () => this.line.then(() => this.settle()) },
@@ -94,6 +95,11 @@ export class Network {
 		const event = await this.say(have ? { kind: KIND.gone, tags: [['e', have], ['k', String(KIND.like)], ['t', TOPIC]] } : { kind: KIND.like, content: '+', tags: [['e', song.event.id], ['a', song.address], ['p', song.pubkey], ['k', String(KIND.song)], ['t', TOPIC]] });
 		this.me.keep(event);
 		this.songs.take(event);
+	}
+
+	// Tells the editors about a song or a person.
+	async report({ song, pubkey, type }) {
+		await this.say({ kind: KIND.report, tags: [['p', pubkey, type], ...(song ? [['a', song.address, type], ['e', song.event.id, type]] : []), ['t', TOPIC]] });
 	}
 
 	// What is known of someone, as they wrote it.

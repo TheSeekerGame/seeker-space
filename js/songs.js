@@ -4,7 +4,7 @@
 
 import { tagOf, tagsOf, addressOf } from './nostr/event.js';
 
-export const KIND = { name: 0, gone: 5, like: 7, message: 9, list: 30004, song: 30078 };
+export const KIND = { name: 0, gone: 5, like: 7, message: 9, report: 1984, list: 30004, song: 30078 };
 export const TITLE_LENGTH = 60;
 export const NAME_LENGTH = 30;
 export const ABOUT_LENGTH = 160;
@@ -26,6 +26,24 @@ const AHEAD = 600;
 export function clean(text, length) {
 	return [...String(text ?? '').normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}]+/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, length).join('').trim();
 }
+
+// Letters that look like others, and digits that do.
+const ALIKE = Object.fromEntries([...'0o 1i li аa еe оo рp сc уy хx іi јj ѕs кk мm тt вb нh αa εe οo ρp υu ιi κk νv τt'.split(' ')].map((p) => [...p]));
+
+// What a name is known by: names that look the same are the same name. Empty where there is
+// nothing to hold on to.
+const looks = new Map();
+export function lookOf(name) {
+	if (looks.has(name)) return looks.get(name);
+	const look = [...String(name || '').normalize('NFKD').replace(/[\u0300-\u036f\ufe00-\ufe0f]/g, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '')].map((c) => ALIKE[c] || c).join('');
+	if (looks.size > 5000) looks.clear();
+	looks.set(name, look);
+	return look;
+}
+
+// A name somebody gave up stays theirs for this long, so that nobody is taken for them.
+const GIVEN_UP_S = 30 * 86400;
+const NOBODY = new Set(['', 'someone', 'you', 'nobody', 'anonymous'].map(lookOf));
 
 export const isKey = (key) => KEY.test(key || '');
 export const isArt = (code) => ART.test(code || '');
@@ -148,8 +166,12 @@ const MESSAGES_KEPT = 300;
 const PROFILES_KEPT = 5000;
 
 export class Songs {
-	constructor({ topic, editors = [] }) {
+	constructor({ topic, editors = [], reserved = [], given = {} }) {
 		this.topic = topic;
+		// Names that are not for whoever comes first: how each looks → who has it.
+		this.given = new Map([...reserved.map((name) => [lookOf(name), editors[0] || null]), ...Object.entries(given).map(([name, who]) => [lookOf(name), who])]);
+		// How a name looks → who it belongs to, and since when they no longer use it.
+		this.held = new Map();
 		this.editors = new Set(editors);
 		this.songs = new Map();
 		this.byAddress = new Map();
@@ -160,6 +182,7 @@ export class Songs {
 		this.likes = new Map();
 		this.gone = new Map();
 		this.lists = new Map();
+		this.reports = new Map();
 		this.listeners = new Set();
 	}
 
@@ -188,6 +211,7 @@ export class Songs {
 			: event.kind === KIND.gone ? this.takeGone(event)
 			: event.kind === KIND.name ? this.takeName(event)
 			: event.kind === KIND.list ? this.takeList(event)
+			: event.kind === KIND.report ? this.takeReport(event)
 			: false;
 		if (news) this.changed();
 		return news;
@@ -284,10 +308,94 @@ export class Songs {
 		return true;
 	}
 
+	// A report is about a song or, without one, about a person.
+	takeReport(event) {
+		const person = event.tags.find((t) => t[0] === 'p');
+		const song = event.tags.find((t) => t[0] === 'a');
+		if (!/^[0-9a-f]{64}$/.test(person?.[1] || '') || !tagsOf(event, 't').includes(this.topic) || this.reports.has(event.id)) return false;
+		this.reports.set(event.id, { about: song?.[1] || person[1], pubkey: person[1], who: event.pubkey, type: clean(song?.[2] || person[2] || 'other', 20), at: event.created_at });
+		return true;
+	}
+
+	// What was reported and is not hidden: [{ about, pubkey, by, types, at }]. `looked` says
+	// what an editor found to be fine, and when.
+	reported(looked = {}) {
+		const hidden = this.listed(HIDDEN);
+		const all = new Map();
+		for (const { about, pubkey, who, type, at } of this.reports.values()) {
+			if (hidden.has(about) || hidden.has(pubkey) || this.editors.has(pubkey) || at <= (looked[about] || 0) || (about.includes(':') && !this.byAddress.has(about))) continue;
+			if (!all.has(about)) all.set(about, { about, pubkey, by: new Set(), types: new Set(), at: 0 });
+			const r = all.get(about);
+			r.by.add(who);
+			r.types.add(type);
+			r.at = Math.max(r.at, at);
+		}
+		return [...all.values()].sort((a, b) => b.by.size - a.by.size || b.at - a.at);
+	}
+
 	// --- Asking ------------------------------------------------------------------------
 
+	// What someone calls themselves.
+	ownName(pubkey, song = null) {
+		return this.profiles.get(pubkey)?.name || this.names.get(pubkey)?.name || song?.name || this.by(pubkey)[0]?.name || '';
+	}
+
+	// The same, with a mark where the name is somebody else's.
 	nameOf(pubkey, song = null) {
-		return this.profiles.get(pubkey)?.name || this.names.get(pubkey)?.name || song?.name || this.by(pubkey)[0]?.name || 'someone';
+		const name = this.ownName(pubkey, song);
+		const holder = name && this.holderOf(name);
+		return !name ? 'someone' : holder && holder !== pubkey ? `${name} ·${pubkey.slice(0, 4)}` : name;
+	}
+
+	// Who a name belongs to, or null.
+	holderOf(name) {
+		const look = lookOf(name);
+		if (this.given.has(look)) return this.given.get(look);
+		return this.held.get(look)?.who || null;
+	}
+
+	// Whether someone may take a name. Those who took it a moment ago are asked as well.
+	isFree(name, pubkey) {
+		const look = lookOf(name);
+		if (NOBODY.has(look)) return true;
+		const holder = this.holderOf(name);
+		if (holder) return holder === pubkey;
+		for (const [who, name] of this.callThemselves()) if (who !== pubkey && lookOf(name) === look) return false;
+		return true;
+	}
+
+	// Everyone here, with the name they use.
+	callThemselves() {
+		const out = new Map();
+		for (const s of [...this.songs.values()].sort((a, b) => b.at - a.at)) if (!out.get(s.pubkey)) out.set(s.pubkey, this.profiles.get(s.pubkey)?.name || this.names.get(s.pubkey)?.name || s.name);
+		for (const [who, { name }] of this.profiles) if (name) out.set(who, name);
+		return out;
+	}
+
+	// Gives names out, first come, first served. Only the script that keeps the copy does
+	// this: what an event says of its own time proves nothing, so what counts is who was
+	// there when it looked. A name without a song is kept for a while only.
+	settleNames(now = Math.floor(Date.now() / 1000)) {
+		const hidden = this.listed(HIDDEN);
+		const first = new Map();
+		for (const s of this.songs.values()) first.set(s.pubkey, Math.min(first.get(s.pubkey) ?? Infinity, s.event.created_at));
+		const names = this.callThemselves();
+		const uses = (who, look) => !hidden.has(who) && lookOf(names.get(who)) === look && (first.has(who) || (this.profiles.get(who)?.at || 0) > now - GIVEN_UP_S);
+		const held = new Map();
+		const given = new Map();
+		for (const [look, { who, left }] of this.held) {
+			if (this.given.has(look) || hidden.has(who)) continue;
+			if (uses(who, look)) held.set(look, { who, left: 0 });
+			else if (now - (left || now) < GIVEN_UP_S && (left || now) >= (given.get(who)?.left || 0)) given.set(who, { look, left: left || now });
+		}
+		// One each of those, the last one.
+		for (const [who, { look, left }] of given) held.set(look, { who, left });
+		const since = (who) => this.profiles.get(who)?.name ? this.profiles.get(who).at : (first.get(who) ?? Infinity);
+		for (const who of [...names.keys()].sort((a, b) => since(a) - since(b) || (a < b ? -1 : 1))) {
+			const look = lookOf(names.get(who));
+			if (!NOBODY.has(look) && !this.given.has(look) && !held.has(look) && uses(who, look)) held.set(look, { who, left: 0 });
+		}
+		this.held = held;
 	}
 
 	// Addresses, people, and messages on the editors' lists, in their order.
@@ -383,10 +491,12 @@ export class Songs {
 			names: Object.fromEntries([...this.names].filter(([who]) => people.has(who)).sort().map(([who, { name, at }]) => [who, [name, at]])),
 			likes: Object.fromEntries([...this.likes].filter(([a, all]) => all.size && this.byAddress.has(a)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([a, all]) => [a, Object.fromEntries([...all].sort())])),
 			gone: Object.fromEntries([...this.gone].filter(([a]) => a.includes(':')).sort()),
+			held: Object.fromEntries([...this.held].sort(([a], [b]) => (a < b ? -1 : 1)).map(([look, { who, left }]) => [look, left ? [who, left] : [who]])),
 		};
 	}
 
-	unpack({ songs = [], lists = [], profiles = [], names = {}, likes = {}, gone = {} }) {
+	unpack({ songs = [], lists = [], profiles = [], names = {}, likes = {}, gone = {}, held = {} }) {
+		for (const [look, [who, left = 0]] of Object.entries(held)) this.held.set(look, { who, left });
 		for (const [a, at] of Object.entries(gone)) this.gone.set(a, Math.max(at, this.gone.get(a) || 0));
 		for (const event of [...songs, ...lists, ...profiles]) this.take(event);
 		for (const [who, [name, at]] of Object.entries(names)) if ((this.names.get(who)?.at || 0) < at) this.names.set(who, { name, at });

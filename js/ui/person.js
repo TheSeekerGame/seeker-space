@@ -1,11 +1,13 @@
 // Someone's page: their pictures, what they say of themselves, and their songs. If it is
-// you, also what others made of yours, and the way to another device.
+// you, also what others made of yours, and what there is to do with your account.
 
 import { h, modal, toast } from '../studio.js';
 import { NAME_LENGTH, ABOUT_LENGTH, cleanLink, HIDDEN } from '../songs.js';
-import { button, link, person, face, banner, numberMark, known, ago, many, fill } from './parts.js';
+import { button, link, person, face, banner, numberMark, known, ago, many, fill, nameGuard } from './parts.js';
 import { Pick } from './pick.js';
 import { openSupport } from './support.js';
+import { openBackup, openLogout } from './account.js';
+import { openReport } from './rules.js';
 import { openLink } from './share.js';
 
 const NEWS = 12;
@@ -54,28 +56,26 @@ export class PersonView {
 	update() {
 		const { page } = this;
 		const { songs, net, me } = page;
-		if (this.own && !me.pubkey) me.begin();
 		const list = this.playlist();
 		const remixes = list.flatMap((s) => songs.remixesOf(s.key)).filter((s) => s.pubkey !== this.pubkey);
 		const likes = list.reduce((sum, s) => sum + songs.likesOf(s), 0);
 		const muted = me.muted.has(this.pubkey);
 		const hidden = songs.listed(HIDDEN).has(this.pubkey);
-		const key = [known(page, this.pubkey), list.length, remixes.length, likes, me.claimed, muted, hidden].join();
+		const key = [known(page, this.pubkey), list.length, remixes.length, likes, me.claimed, me.safe, muted, hidden].join();
 		if (key !== this.headOf) {
 			this.headOf = key;
 			const profile = net.profile(this.pubkey);
 			const stats = [many(list.length, 'song'), remixes.length ? `${many(remixes.length, 'remix', 'remixes')} by others` : null, likes ? many(likes, 'like') : null].filter(Boolean).join(' · ');
 			const doors = this.own
-				? [button('draw', 'edit profile', () => this.edit()), button('share', 'share', () => this.share()), button(null, 'another device', () => this.carry()), ...(net.supporters[this.pubkey] ? [] : [button('heart', me.claimed ? 'number on its way' : 'support', () => openSupport(page))])]
+				? [...(me.extension ? [] : [button(null, 'back up account', () => openBackup(page), { class: `btn ${me.safe ? '' : 'urgent'}` })]), button('draw', 'edit profile', () => this.edit()), button('share', 'share', () => this.share()), ...(net.supporters[this.pubkey] ? [] : [button('heart', me.claimed ? 'number on its way' : 'support', () => openSupport(page))]), button(null, 'log out', () => openLogout(page))]
 				: [
 						...(list.length ? [button('play', 'play', () => page.press(list[0], this.playlist()), { class: 'btn primary' })] : []),
 						button('share', 'share', () => this.share()),
 						button(null, muted ? 'muted' : 'mute', () => (me.mute(this.pubkey), page.update()), { class: `btn ${muted ? 'on' : ''}`, title: 'their messages and new songs, for you' }),
-						...(net.isEditor ? [button(null, hidden ? 'hidden' : 'hide', () => net.list(HIDDEN, 'p', this.pubkey).catch(() => toast(NO_ANSWER)), { class: `btn ${hidden ? 'on' : ''}`, title: 'for everyone' })] : []),
+						...(net.isEditor ? [button(null, hidden ? 'hidden' : 'hide', () => net.list(HIDDEN, 'p', this.pubkey).catch(() => toast(NO_ANSWER)), { class: `btn ${hidden ? 'on' : ''}`, title: 'for everyone' })] : [button(null, 'report', () => openReport(page, { pubkey: this.pubkey }))]),
 					];
-			const name = this.own ? songs.nameOf(this.pubkey) : undefined;
 			this.head.replaceChildren(
-				card(page, this.pubkey, { name: this.own && name === 'someone' ? me.name || 'you' : name },
+				card(page, this.pubkey, { name: this.own && !songs.ownName(this.pubkey) ? me.name || 'you' : songs.nameOf(this.pubkey) },
 					profile.about ? h('p', {}, profile.about) : null,
 					h('p', { class: 'muted' }, stats, profile.link ? h('a', { class: 'out', href: profile.link, target: '_blank', rel: 'noopener nofollow ugc' }, shortLink(profile.link)) : null),
 					h('div', { class: 'doors' }, ...doors),
@@ -116,7 +116,9 @@ export class PersonView {
 		sky = new Pick({ code: now.banner, otherwise: (kit) => kit.artFor(this.pubkey, { format: 'banner' }), format: 'banner', name: 'background', show: () => null, onchange: show });
 		name.addEventListener('input', () => (preview.querySelector('h1').firstChild.textContent = name.value.trim() || 'your name'));
 		const save = h('button', { class: 'btn primary', type: 'submit' }, 'save');
+		const guard = nameGuard(page, name);
 		const done = async () => {
+			if (!guard.ok()) return;
 			const clear = cleanLink(href.value);
 			if (href.value.trim() && !clear) return toast('that link does not look right'), href.focus();
 			save.disabled = true;
@@ -129,30 +131,7 @@ export class PersonView {
 			}
 		};
 		show();
-		const box = modal([h('form', { class: 'editing', onsubmit: (e) => (e.preventDefault(), done()) }, preview, h('div', { class: 'two' }, pic.controls, sky.controls), name, about, href, h('div', { class: 'actions' }, save))]);
+		const box = modal([h('form', { class: 'editing', onsubmit: (e) => (e.preventDefault(), done()) }, preview, h('div', { class: 'two' }, pic.controls, sky.controls), name, guard.note, about, href, h('div', { class: 'actions' }, save))]);
 		box.box.classList.add('wide');
-	}
-
-	// Your key, to be you somewhere else too.
-	carry() {
-		const { me } = this.page;
-		me.begin();
-		const key = me.carried;
-		const input = h('input', { type: 'password', placeholder: 'paste a key from another device', autocomplete: 'off', 'aria-label': 'key' });
-		const become = () => {
-			if (input.value.trim() === key) return toast('that is this device');
-			const sure = !this.page.songs.by(me.pubkey).length || confirm('Songs published from this device stay with its own key. Go on?');
-			if (!sure) return;
-			if (!me.become(input.value)) return toast('this is not a key');
-			location.reload();
-		};
-		modal([
-			h('h2', {}, 'another device'),
-			...(key
-				? [h('p', {}, 'Your key is you: whoever has it can publish and remove songs in your name. Keep a copy, and paste it on the other device.'), h('div', { class: 'actions left' }, button('copy', 'copy my key', () => navigator.clipboard.writeText(key).then(() => toast('copied — keep it to yourself'), () => toast('copying is not allowed here'))))]
-				: [h('p', {}, 'Your Nostr extension keeps your key.')]),
-			h('form', { class: 'row', onsubmit: (e) => (e.preventDefault(), become()) }, input, h('button', { class: 'btn', type: 'submit' }, 'use it here')),
-			globalThis.nostr && !me.extension ? h('div', { class: 'actions left' }, button(null, 'use my Nostr extension', () => me.useExtension().then(() => location.reload(), () => toast('the extension gave no key')))) : null,
-		].filter(Boolean));
 	}
 }

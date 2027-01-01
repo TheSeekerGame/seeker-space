@@ -170,6 +170,8 @@ export class Stream {
 		}
 		if (hasLink(text)) return toast('only links to songs here');
 		if (Date.now() - (this.sent || 0) < 1500) return;
+		const taken = !page.me.name && !page.songs.isFree(this.name.value, page.me.pubkey);
+		if (taken) return toast('this name is taken'), this.name.focus();
 		this.sent = Date.now();
 		if (!page.me.name && this.name.value.trim()) page.me.name = this.name.value;
 		this.input.value = '';

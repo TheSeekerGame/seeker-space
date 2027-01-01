@@ -101,8 +101,8 @@ async function draw(cards, keep, { software }) {
 	return have;
 }
 
-export async function makePages({ copy, site, keep, editors = config.EDITORS, topic = config.TOPIC, software = false, home = config.HOME }) {
-	const songs = new Songs({ topic, editors });
+export async function makePages({ copy, site, keep, editors = config.EDITORS, reserved = config.RESERVED, given = config.GIVEN, topic = config.TOPIC, software = false, home = config.HOME }) {
+	const songs = new Songs({ topic, editors, reserved, given });
 	songs.unpack(copy);
 	const list = songs.newest().map((song) => ({ song, card: cardOf(songs, song) }));
 	// A site without cards is better than none.

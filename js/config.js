@@ -19,6 +19,12 @@ export const STUDIO = '../seeker-audio/v2/';
 // Whose picks are on the front page, and who may hide a song from everyone. Public keys.
 export const EDITORS = (LOCAL && query.get('editors')?.split(',')) || ['7e9a45561e4469a961cdf9777448e1cf797c09d2ae34743be531b6aa82fbee00'];
 
+// Names nobody else may take. They belong to the first editor.
+export const RESERVED = ['SEEKER', 'THE SEEKER', 'THE SEEKER GAME', 'SEEKER SPACE', 'SEEKER AUDIO', 'SEEKER ART', 'SEEKER RADIO', 'SEEKER NET', 'admin', 'moderator', 'official', 'support'];
+
+// Names handed to whom they belong to, whoever took them first: { 'name': public key as 64 letters }.
+export const GIVEN = {};
+
 // The donation on itch.io. Whoever gave something gets a number by their name.
 export const SUPPORT = { page: 'https://c12hz.itch.io/donation', game: 4576323 };
 

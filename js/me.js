@@ -30,6 +30,12 @@ function write(place, value) {
 	}
 }
 
+function remove(place) {
+	try {
+		localStorage.removeItem(place);
+	} catch {}
+}
+
 export class Me {
 	constructor() {
 		this.saved = [PLACE, ...BEFORE].map((place) => read(place, null)).find(Boolean) || {};
@@ -65,12 +71,30 @@ export class Me {
 		this.save({ muted: [...muted].slice(-500) });
 	}
 
+	// What an editor looked at and found to be fine: what → when it was last reported.
+	get looked() {
+		return this.saved.looked || {};
+	}
+
+	look(about, at) {
+		this.save({ looked: { ...this.looked, [about]: at } });
+	}
+
 	get claimed() {
 		return this.saved.claimed || false;
 	}
 
 	set claimed(yes) {
 		this.save({ claimed: yes });
+	}
+
+	// Whether the key was ever saved somewhere else.
+	get safe() {
+		return !!this.saved.safe || this.extension;
+	}
+
+	set safe(yes) {
+		this.save({ safe: yes });
 	}
 
 	get extension() {
@@ -106,12 +130,20 @@ export class Me {
 		return this.saved.secret ? encodeKey('nsec', this.saved.secret) : null;
 	}
 
-	// Becomes whoever has this key. False if it is not one.
-	become(text) {
-		const secret = decodeKey('nsec', text);
-		if (!secret || !isSecret(secret)) return false;
+	// Forgets who you are in this browser.
+	leave() {
+		for (const place of [PLACE, ...BEFORE, OWN]) remove(place);
 		this.saved = {};
-		this.save({ secret });
+		this.pubkey = null;
+	}
+
+	// Becomes whoever has this key, which may stand among other words. False if there is none.
+	become(text) {
+		const key = /nsec1[02-9ac-hj-np-z]{58}/i.exec(String(text || '').replace(/\s+/g, ''))?.[0];
+		const secret = key && decodeKey('nsec', key.toLowerCase());
+		if (!secret || !isSecret(secret)) return false;
+		this.leave();
+		this.save({ secret, safe: true });
 		this.pubkey = publicKey(secret);
 		return true;
 	}
@@ -119,7 +151,7 @@ export class Me {
 	async useExtension() {
 		const pubkey = await globalThis.nostr.getPublicKey();
 		if (!/^[0-9a-f]{64}$/.test(pubkey)) throw new Error('no key');
-		this.saved = {};
+		this.leave();
 		this.save({ extension: pubkey });
 		this.pubkey = pubkey;
 	}

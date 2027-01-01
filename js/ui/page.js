@@ -11,9 +11,11 @@ import { icon, button, link, person, face, known, cover, ownCover, compOf, Tile 
 import { Home } from './home.js';
 import { SongView } from './song.js';
 import { PersonView } from './person.js';
+import { StartView } from './account.js';
 import { openPublish } from './publish.js';
 import { openSupport, SupportersView } from './support.js';
 import { Stream } from './stream.js';
+import { openRules, ReportsView } from './rules.js';
 import { openShare } from './share.js';
 
 const TITLE = document.title;
@@ -35,11 +37,12 @@ export class Page {
 		const you = h('a', { class: 'btn icon you', href: '?you', 'aria-label': 'you', title: 'you', onclick: (e) => (e.preventDefault(), this.go({ you: true })) });
 		this.you = you;
 		this.stream = new Stream(this);
+		this.reports = link(this, { reports: true }, { hidden: true });
 		this.bar = h('footer', { class: 'bar', hidden: true });
 		root.replaceChildren(
 			h('header', { class: 'top' }, link(this, {}, { class: 'brand' }, TITLE), h('button', { class: 'btn support', onclick: () => openSupport(this), 'aria-label': 'support' }, icon('heart'), h('span', {}, 'support')), h('a', { class: 'btn primary', href: STUDIO }, icon('roll'), h('b', {}, 'make', h('span', {}, ' a song'))), this.stream.door, you),
 			this.main,
-			h('nav', { class: 'foot' }, link(this, { supporters: true }, {}, 'supporters'), h('a', { href: STUDIO }, 'seeker audio'), h('a', { href: '../seeker-art/' }, 'seeker art'), h('a', { href: 'https://github.com/TheSeekerGame/seeker-space', rel: 'noopener' }, 'open source'), h('a', { href: 'https://x.com/TheSeekerGame', rel: 'noopener' }, 'the seeker')),
+			h('nav', { class: 'foot' }, this.reports, link(this, { supporters: true }, {}, 'supporters'), h('button', { type: 'button', onclick: openRules }, 'rules'), h('a', { href: STUDIO }, 'seeker audio'), h('a', { href: '../seeker-art/' }, 'seeker art'), h('a', { href: 'https://github.com/TheSeekerGame/seeker-space', rel: 'noopener' }, 'open source'), h('a', { href: 'https://x.com/TheSeekerGame', rel: 'noopener' }, 'the seeker')),
 			this.bar,
 		);
 		root.after(this.stream.el);
@@ -69,13 +72,13 @@ export class Page {
 
 	// --- Where you are -----------------------------------------------------------------
 
-	address({ song, by, you, fresh, supporters }) {
+	address({ song, by, you, fresh, supporters, reports }) {
 		const query = new URLSearchParams();
 		if (song) query.set('song', song);
 		if (by) query.set('by', encodeKey('npub', by));
 		// What a developer set stays.
 		for (const keep of ['relays', 'topic', 'editors', 'claims']) if (new URLSearchParams(location.search).has(keep)) query.set(keep, new URLSearchParams(location.search).get(keep));
-		const text = [you ? 'you' : fresh ? 'new' : supporters ? 'supporters' : '', query.toString()].filter(Boolean).join('&');
+		const text = [you ? 'you' : fresh ? 'new' : supporters ? 'supporters' : reports ? 'reports' : '', query.toString()].filter(Boolean).join('&');
 		return text ? `?${text}` : location.pathname;
 	}
 
@@ -89,7 +92,7 @@ export class Page {
 		const song = query.get('song');
 		const by = query.has('you') ? 'me' : decodeKey('npub', query.get('by')) || null;
 		this.view?.leave?.();
-		this.view = isKey(song) ? new SongView(this, song) : by ? new PersonView(this, by) : query.has('supporters') ? new SupportersView(this) : new Home(this, query.has('new'));
+		this.view = isKey(song) ? new SongView(this, song) : by === 'me' && !this.me.pubkey ? new StartView(this) : by ? new PersonView(this, by) : query.has('supporters') ? new SupportersView(this) : query.has('reports') ? new ReportsView(this) : new Home(this, query.has('new'));
 		this.main.replaceChildren(this.view.el);
 		scrollTo(0, 0);
 		this.update();
@@ -104,6 +107,13 @@ export class Page {
 			this.yours = yours;
 			this.you.replaceChildren(pubkey ? face(this, pubkey, 32) : icon('person'), this.dot);
 		}
+		// Named on another device: known here as well.
+		const named = pubkey && this.songs.profiles.get(pubkey)?.name;
+		if (named && named !== this.me.name) this.me.name = named;
+		this.you.classList.toggle('urgent', !!pubkey && !this.me.safe && (this.songs.by(pubkey).length > 0 || this.songs.profiles.has(pubkey)));
+		const reported = this.net.isEditor ? this.songs.reported(this.me.looked).length : 0;
+		this.reports.hidden = !this.net.isEditor;
+		this.reports.textContent = reported ? `reports (${reported})` : 'reports';
 		this.stream.update();
 		this.dot.hidden = !pubkey || !this.songs.newsFor(pubkey).some((n) => n.at > seen);
 		this.updateBar();

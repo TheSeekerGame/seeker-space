@@ -4,6 +4,7 @@ import { h, LiveWeb, describe, modal, toast, iconEl } from '../studio.js';
 import { PICKS, HIDDEN, TITLE_LENGTH, clean } from '../songs.js';
 import { icon, button, link, person, cover, ownCover, compOf, ago, fill } from './parts.js';
 import { makeArt } from './pick.js';
+import { openReport } from './rules.js';
 
 let web = null;
 
@@ -111,7 +112,7 @@ export class SongView {
 		this.toolsOf = key;
 		const list = (which, tag, value) => () => net.list(which, tag, value).catch(() => toast('no answer from the network — try again'));
 		this.tools.replaceChildren(
-			...(mine ? [button('picture', 'cover', () => this.recover(song), { class: 'btn small' }), button('draw', 'rename', () => this.rename(song), { class: 'btn small' }), button('pin', pinned ? 'pinned' : 'pin', () => net.introduce({ pin: pinned ? null : song.key }).catch(() => toast('no answer from the network — try again')), { class: `btn small ${pinned ? 'on' : ''}`, title: 'first on your page' }), button('trash', 'remove', () => this.remove(song), { class: 'btn small' })] : []),
+			...(mine ? [button('picture', 'cover', () => this.recover(song), { class: 'btn small' }), button('draw', 'rename', () => this.rename(song), { class: 'btn small' }), button('pin', pinned ? 'pinned' : 'pin', () => net.introduce({ pin: pinned ? null : song.key }).catch(() => toast('no answer from the network — try again')), { class: `btn small ${pinned ? 'on' : ''}`, title: 'first on your page' }), button('trash', 'remove', () => this.remove(song), { class: 'btn small' })] : net.isEditor ? [] : [button(null, 'report', () => openReport(page, { song }), { class: 'btn small quiet' })]),
 			...(net.isEditor ? [button('pick', picked ? 'picked' : 'pick', list(PICKS, 'a', song.address), { class: `btn small ${picked ? 'on' : ''}` })] : []),
 			...(net.isEditor && !mine ? [button(null, hidden.has(song.address) ? 'hidden' : 'hide', list(HIDDEN, 'a', song.address), { class: `btn small ${hidden.has(song.address) ? 'on' : ''}` }), button(null, hidden.has(song.pubkey) ? 'person hidden' : 'hide person', list(HIDDEN, 'p', song.pubkey), { class: `btn small ${hidden.has(song.pubkey) ? 'on' : ''}` })] : []),
 		);

@@ -114,6 +114,22 @@ export function person(page, pubkey, song = null, { size = 0 } = {}) {
 	return link(page, { by: pubkey }, { class: 'person' }, size ? face(page, pubkey, size) : null, h('span', {}, page.songs.nameOf(pubkey, song)), EDITORS.includes(pubkey) ? h('small', { class: 'number', title: 'picks the songs' }, icon('roll')) : null, numberMark(page.net.supporters[pubkey]?.n));
 }
 
+// Says under a field for a name when the name is somebody else's. `ok()` is whether it may be
+// taken, and points there if not.
+export function nameGuard(page, input) {
+	const note = h('p', { class: 'small taken', role: 'status' });
+	const free = () => page.songs.isFree(input.value, page.me.pubkey);
+	const look = () => {
+		const yes = free();
+		note.textContent = yes ? '' : 'this name is taken';
+		input.classList.toggle('bad', !yes);
+		return yes;
+	};
+	input.addEventListener('input', look);
+	look();
+	return { note, ok: () => look() || (input.focus(), false) };
+}
+
 // Puts elements into a place, moving only what has moved.
 export function fill(place, list) {
 	if (list.length !== place.children.length || list.some((el, i) => place.children[i] !== el)) place.replaceChildren(...list);

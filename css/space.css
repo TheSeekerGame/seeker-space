@@ -261,6 +261,65 @@ p a {
 	color: var(--text);
 }
 
+/* Something that should be done once, and soon: saving the key. */
+.btn.urgent {
+	border-color: var(--text);
+	color: var(--text);
+	animation: urge 1.8s ease-out infinite;
+}
+
+@keyframes urge {
+	from {
+		box-shadow: 0 0 0 0 #ffffff8c;
+	}
+
+	70%,
+	to {
+		box-shadow: 0 0 0 12px #ffffff00;
+	}
+}
+
+.btn.quiet {
+	border-color: transparent;
+	color: var(--muted);
+}
+
+.start {
+	display: grid;
+	justify-items: start;
+	align-content: center;
+	gap: 14px;
+	min-height: 52dvh;
+}
+
+.start h1 {
+	font-size: 24px;
+}
+
+.start p {
+	margin: 0;
+	color: var(--text-2);
+}
+
+.reports {
+	display: grid;
+	max-width: 760px;
+}
+
+.report {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 20px;
+	padding: 14px 0;
+	border-bottom: 1px solid var(--line);
+}
+
+.report p {
+	margin: 4px 0 0;
+}
+
 .bar {
 	position: fixed;
 	left: 50%;
@@ -1131,6 +1190,52 @@ p a {
 	border-radius: 12px;
 	background: none;
 	outline: none;
+}
+
+/* A key, covered until asked for. */
+.modal .key {
+	display: block;
+	padding: 14px 16px;
+	border: 1px solid var(--line-2);
+	border-radius: 12px;
+	color: var(--muted);
+	font: inherit;
+	line-height: 1.8;
+	word-spacing: 2px;
+	user-select: none;
+}
+
+.modal .key.shown {
+	color: var(--text);
+	font-size: 15px;
+	user-select: text;
+}
+
+.modal .plain {
+	display: grid;
+	gap: 7px;
+	margin: 4px 0 14px;
+	padding: 0 0 0 17px;
+	color: var(--text-2);
+	line-height: 1.5;
+}
+
+.modal .plain:last-child {
+	margin-bottom: 0;
+}
+
+.modal .out {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.modal input.bad {
+	border-color: #b4574b;
+}
+
+.modal p.taken {
+	margin: -4px 0 0 13px;
+	color: #d98a7e;
 }
 
 .modal input:focus {

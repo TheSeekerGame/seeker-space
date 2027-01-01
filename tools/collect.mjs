@@ -46,8 +46,8 @@ export function asText(pack) {
 }
 
 // Whether there was anything new.
-export async function collect({ relays, topic, editors, copy }) {
-	const songs = new Songs({ topic, editors });
+export async function collect({ relays, topic, editors, reserved = [], given = {}, copy }) {
+	const songs = new Songs({ topic, editors, reserved, given });
 	if (copy) songs.unpack(copy);
 	const { at: _, ...pack } = copy || {};
 	const before = JSON.stringify({ topic, ...songs.pack() });
@@ -67,6 +67,7 @@ export async function collect({ relays, topic, editors, copy }) {
 	const people = [...new Set([...songs.songs.values()].map((s) => s.pubkey))];
 	for (let i = 0; i < people.length; i += 200) for (const event of await relays.ask([{ kinds: [KIND.name], authors: people.slice(i, i + 200) }])) if (await isTrue(event)) songs.take(event);
 	trim(songs);
+	songs.settleNames();
 	const now = { topic, ...songs.pack() };
 	return { changed: JSON.stringify(now) !== before || !pack.songs, taken, pack: { at: Math.floor(Date.now() / 1000), ...now } };
 }
@@ -90,7 +91,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const topic = process.env.TOPIC || config.TOPIC;
 	const relays = new Relays(list('RELAYS', config.RELAYS));
 	const file = `${DATA}songs.json`;
-	const { changed, taken, pack } = await collect({ relays, topic, editors: list('EDITORS', config.EDITORS), copy: await readJson(file, null) });
+	const { changed, taken, pack } = await collect({ relays, topic, editors: list('EDITORS', config.EDITORS), reserved: config.RESERVED, given: config.GIVEN, copy: await readJson(file, null) });
 	relays.close();
 	if (changed) await writeFile(file, asText(pack));
 	console.log(`${pack.songs.length} songs, ${taken} new things${changed ? '' : ', nothing changed'}`);
