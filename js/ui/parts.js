@@ -103,7 +103,7 @@ export const numberMark = (number) => (number ? h('small', { class: 'number', ti
 // Someone's name, with the number they have for supporting this. `size` is for their picture.
 export function person(page, pubkey, song = null, { size = 0 } = {}) {
 	// Anyone can take any name; only an editor has the star.
-	return link(page, { by: pubkey }, { class: 'person' }, size ? face(page, pubkey, size) : null, h('span', {}, page.songs.nameOf(pubkey, song)), EDITORS.includes(pubkey) ? h('small', { class: 'number', title: 'picks the songs' }, '✦') : null, numberMark(page.net.supporters[pubkey]?.n));
+	return link(page, { by: pubkey }, { class: 'person' }, size ? face(page, pubkey, size) : null, h('span', {}, page.songs.nameOf(pubkey, song)), EDITORS.includes(pubkey) ? h('small', { class: 'number', title: 'picks the songs' }, icon('roll')) : null, numberMark(page.net.supporters[pubkey]?.n));
 }
 
 // Puts elements into a place, moving only what has moved.

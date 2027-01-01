@@ -17,7 +17,7 @@ export async function makeArt({ code, otherwise, format }) {
 	});
 }
 
-// A picture with ✦ under it. `show` makes the element for a code.
+// A picture with a roll under it. `show` makes the element for a code.
 export class Pick {
 	constructor({ code = null, otherwise, format, name = '', show = (c) => picture(c, otherwise, 150), onchange }) {
 		this.code = code;
@@ -32,7 +32,7 @@ export class Pick {
 			const chosen = await makeArt({ code: this.code, otherwise, format });
 			if (chosen) this.set(chosen);
 		};
-		this.controls = h('div', { class: 'rolls' }, button(null, `✦ ${name}`.trim(), roll, { type: 'button', class: 'btn small', 'aria-label': `another ${name || 'picture'}` }), this.back, button(null, 'more', more, { type: 'button', class: 'btn small' }));
+		this.controls = h('div', { class: 'rolls' }, button('roll', name, roll, { type: 'button', class: 'btn small', 'aria-label': `another ${name || 'picture'}` }), this.back, button(null, 'more', more, { type: 'button', class: 'btn small' }));
 		this.show = show;
 		this.onchange = onchange;
 		this.set(code, true);

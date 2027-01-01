@@ -158,6 +158,29 @@ p a {
 	flex: none;
 }
 
+/* The Seeker's eye: on what makes something new, and by the names of those who pick. */
+.btn svg.eye {
+	width: 22px;
+	height: 13px;
+}
+
+.btn.primary svg.eye {
+	width: 25px;
+	height: 15px;
+}
+
+.btn b {
+	font-weight: inherit;
+	white-space: pre;
+}
+
+.number svg.eye {
+	display: inline-block;
+	width: 17px;
+	height: 10px;
+	vertical-align: -1px;
+}
+
 .heart.given {
 	color: var(--text);
 	border-color: var(--line-3);
