@@ -1223,14 +1223,15 @@ p a {
 
 .look {
 	display: grid;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 10px;
 	justify-items: center;
 }
 
 .publish {
 	display: grid;
-	grid-template-columns: 150px 1fr;
-	gap: 18px;
+	grid-template-columns: 196px minmax(0, 1fr);
+	gap: 20px;
 	align-items: center;
 }
 
@@ -1378,7 +1379,7 @@ p a {
 	}
 
 	.publish .face {
-		width: 150px;
+		width: 196px;
 	}
 
 	/* Anything smaller makes an iPhone zoom in on the field. */

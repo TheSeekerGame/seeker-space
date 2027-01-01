@@ -19,7 +19,7 @@ export async function makeArt({ code, otherwise, format }) {
 
 // A picture with a roll under it. `show` makes the element for a code.
 export class Pick {
-	constructor({ code = null, otherwise, format, name = '', show = (c) => picture(c, otherwise, 150), onchange }) {
+	constructor({ code = null, otherwise, format, name = '', show = (c) => picture(c, otherwise, 196), onchange }) {
 		this.code = code;
 		this.before = [];
 		this.place = h('div', { class: 'picked' });
