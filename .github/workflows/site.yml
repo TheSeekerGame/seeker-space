@@ -30,11 +30,12 @@ jobs:
           node-version: 24
       - if: github.event_name == 'push'
         run: npm test
-      - run: node tools/collect.mjs
+      # First who supports this: they have their names for themselves.
       - run: node tools/supporters.mjs
         env:
           ITCH_API_KEY: ${{ secrets.ITCH_API_KEY }}
           CLAIM_SECRET: ${{ secrets.CLAIM_SECRET }}
+      - run: node tools/collect.mjs
       - name: keep what is new
         id: keep
         run: |

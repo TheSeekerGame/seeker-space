@@ -340,60 +340,50 @@ export class Songs {
 		return this.profiles.get(pubkey)?.name || this.names.get(pubkey)?.name || song?.name || this.by(pubkey)[0]?.name || '';
 	}
 
-	// The same, with a mark where the name is somebody else's.
+	// The same, with the beginning of their key where the name is somebody else's.
 	nameOf(pubkey, song = null) {
 		const name = this.ownName(pubkey, song);
-		const holder = name && this.holderOf(name);
-		return !name ? 'someone' : holder && holder !== pubkey ? `${name} ·${pubkey.slice(0, 4)}` : name;
+		return !name ? 'someone' : this.isFree(name, pubkey) ? name : this.marked(name, pubkey);
+	}
+
+	marked(name, pubkey) {
+		return `${name} ·${pubkey.slice(0, 4)}`;
 	}
 
 	// Who a name belongs to, or null.
 	holderOf(name) {
 		const look = lookOf(name);
-		if (this.given.has(look)) return this.given.get(look);
-		return this.held.get(look)?.who || null;
+		return this.given.has(look) ? this.given.get(look) : this.held.get(look)?.who || null;
 	}
 
-	// Whether someone may take a name. Those who took it a moment ago are asked as well.
+	// Whether someone can have a name as it is. Anyone may use any name; only supporters have
+	// theirs for themselves.
 	isFree(name, pubkey) {
-		const look = lookOf(name);
-		if (NOBODY.has(look)) return true;
 		const holder = this.holderOf(name);
-		if (holder) return holder === pubkey;
-		for (const [who, name] of this.callThemselves()) if (who !== pubkey && lookOf(name) === look) return false;
-		return true;
+		return !holder || holder === pubkey;
 	}
 
-	// Everyone here, with the name they use.
-	callThemselves() {
-		const out = new Map();
-		for (const s of [...this.songs.values()].sort((a, b) => b.at - a.at)) if (!out.get(s.pubkey)) out.set(s.pubkey, this.profiles.get(s.pubkey)?.name || this.names.get(s.pubkey)?.name || s.name);
-		for (const [who, { name }] of this.profiles) if (name) out.set(who, name);
-		return out;
+	holdNames(held = {}) {
+		this.held = new Map(Object.entries(held).map(([look, [who, left = 0]]) => [look, { who, left }]));
 	}
 
-	// Gives names out, first come, first served. Only the script that keeps the copy does
-	// this: what an event says of its own time proves nothing, so what counts is who was
-	// there when it looked. A name without a song is kept for a while only.
-	settleNames(now = Math.floor(Date.now() / 1000)) {
+	// Gives supporters the names they use: who had one before, then who supported first. Only
+	// the script that keeps the copy does this. `supporters` is data/supporters.json.
+	settleNames(supporters = {}, now = Math.floor(Date.now() / 1000)) {
 		const hidden = this.listed(HIDDEN);
-		const first = new Map();
-		for (const s of this.songs.values()) first.set(s.pubkey, Math.min(first.get(s.pubkey) ?? Infinity, s.event.created_at));
-		const names = this.callThemselves();
-		const uses = (who, look) => !hidden.has(who) && lookOf(names.get(who)) === look && (first.has(who) || (this.profiles.get(who)?.at || 0) > now - GIVEN_UP_S);
+		const may = (who) => supporters[who] && !hidden.has(who);
 		const held = new Map();
 		const given = new Map();
 		for (const [look, { who, left }] of this.held) {
-			if (this.given.has(look) || hidden.has(who)) continue;
-			if (uses(who, look)) held.set(look, { who, left: 0 });
+			if (this.given.has(look) || !may(who)) continue;
+			if (lookOf(this.ownName(who)) === look) held.set(look, { who, left: 0 });
 			else if (now - (left || now) < GIVEN_UP_S && (left || now) >= (given.get(who)?.left || 0)) given.set(who, { look, left: left || now });
 		}
-		// One each of those, the last one.
+		// Of what somebody no longer uses, the last one is kept for a while.
 		for (const [who, { look, left }] of given) held.set(look, { who, left });
-		const since = (who) => this.profiles.get(who)?.name ? this.profiles.get(who).at : (first.get(who) ?? Infinity);
-		for (const who of [...names.keys()].sort((a, b) => since(a) - since(b) || (a < b ? -1 : 1))) {
-			const look = lookOf(names.get(who));
-			if (!NOBODY.has(look) && !this.given.has(look) && !held.has(look) && uses(who, look)) held.set(look, { who, left: 0 });
+		for (const who of Object.keys(supporters).filter(may).sort((a, b) => supporters[a].n - supporters[b].n)) {
+			const look = lookOf(this.ownName(who));
+			if (!NOBODY.has(look) && !this.given.has(look) && !held.has(look)) held.set(look, { who, left: 0 });
 		}
 		this.held = held;
 	}
@@ -496,7 +486,7 @@ export class Songs {
 	}
 
 	unpack({ songs = [], lists = [], profiles = [], names = {}, likes = {}, gone = {}, held = {} }) {
-		for (const [look, [who, left = 0]] of Object.entries(held)) this.held.set(look, { who, left });
+		this.holdNames(held);
 		for (const [a, at] of Object.entries(gone)) this.gone.set(a, Math.max(at, this.gone.get(a) || 0));
 		for (const event of [...songs, ...lists, ...profiles]) this.take(event);
 		for (const [who, [name, at]] of Object.entries(names)) if ((this.names.get(who)?.at || 0) < at) this.names.set(who, { name, at });

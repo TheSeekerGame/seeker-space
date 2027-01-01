@@ -80,6 +80,7 @@ export class Me {
 		this.save({ looked: { ...this.looked, [about]: at } });
 	}
 
+	// The claim of a donation that was sent and is not answered yet, by its id.
 	get claimed() {
 		return this.saved.claimed || false;
 	}

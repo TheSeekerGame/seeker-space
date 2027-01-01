@@ -2,7 +2,7 @@
 
 import { h, modal, toast } from '../studio.js';
 import { isKey, clean, TITLE_LENGTH, NAME_LENGTH } from '../songs.js';
-import { button, link, ownCover, compOf, nameGuard } from './parts.js';
+import { button, link, ownCover, compOf, nameNote } from './parts.js';
 import { Pick } from './pick.js';
 import { readSong } from '../studio.js';
 import { openShare } from './share.js';
@@ -30,11 +30,9 @@ export async function openPublish(page, { payload, from }) {
 	const title = h('input', { type: 'text', value: comp.name, maxlength: TITLE_LENGTH, 'aria-label': 'title', placeholder: 'title', required: true });
 	const name = h('input', { type: 'text', value: songs.ownName(me.pubkey) || me.name, maxlength: NAME_LENGTH, 'aria-label': 'your name', placeholder: 'your name', autocomplete: 'nickname' });
 	const go = h('button', { class: 'btn primary', type: 'submit' }, 'publish');
-	const guard = nameGuard(page, name);
 	const publish = async () => {
 		const clear = clean(title.value, TITLE_LENGTH);
 		if (!clear) return title.focus();
-		if (!guard.ok()) return;
 		go.disabled = true;
 		go.textContent = 'publishing…';
 		try {
@@ -58,7 +56,7 @@ export async function openPublish(page, { payload, from }) {
 		[
 			h('form', { class: 'publish', onsubmit: (e) => (e.preventDefault(), publish()) },
 				h('div', { class: 'look' }, h('button', { type: 'button', class: 'face', 'aria-label': 'play', onclick: () => (page.player.playing ? page.player.stop() : compOf(song).then((c) => page.player.play(c))) }, look.place), look.controls),
-				h('div', { class: 'fields' }, title, name, guard.note, parent ? h('p', { class: 'muted' }, 'from ', h('b', {}, parent.title), ' by ', songs.nameOf(parent.pubkey, parent)) : null, go),
+				h('div', { class: 'fields' }, title, name, nameNote(page, name), parent ? h('p', { class: 'muted' }, 'from ', h('b', {}, parent.title), ' by ', songs.nameOf(parent.pubkey, parent)) : null, go),
 			),
 			h('p', { class: 'small' }, 'Anyone may play it, share it, and make their own version, naming you (', h('a', { href: 'https://creativecommons.org/licenses/by/4.0/', target: '_blank', rel: 'noopener' }, 'CC BY'), '). ', h('button', { class: 'out', type: 'button', onclick: openRules }, 'rules')),
 			h('p', { class: 'small' }, h('a', { class: 'out', href: STUDIO }, 'back to the studio')),

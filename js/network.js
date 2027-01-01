@@ -9,6 +9,8 @@ import { seal, CLAIM_MARK } from './claim.js';
 
 // Looks this much further back than the copy: a relay may have been slow to tell.
 const OVERLAP_S = 3 * 86400;
+// How often to look for the answer to a claim.
+const ANSWER_MS = 60000;
 
 export class Network {
 	constructor(me) {
@@ -27,6 +29,7 @@ export class Network {
 		const [copy, supporters] = await Promise.all([get('songs.json'), get('supporters.json')]);
 		if (copy && copy.topic === TOPIC) this.songs.unpack(copy);
 		if (supporters) this.supporters = supporters;
+		if (this.me.claimed) this.awaitAnswer();
 		for (const event of this.me.own) this.songs.take(event);
 		for (const { event } of this.songs.songs.values()) this.known.add(event.id);
 		this.songs.changed();
@@ -144,8 +147,25 @@ export class Network {
 
 	async claim(key) {
 		this.me.begin();
-		await this.say({ kind: KIND.song, content: await seal(key, this.me.pubkey, CLAIM_KEY), tags: [['d', CLAIM_MARK], ['t', `${TOPIC}-claim`]] });
-		this.me.claimed = true;
+		const { id } = await this.say({ kind: KIND.song, content: await seal(key, this.me.pubkey, CLAIM_KEY), tags: [['d', CLAIM_MARK], ['t', `${TOPIC}-claim`]] });
+		this.me.claimed = id;
+		this.awaitAnswer();
+	}
+
+	// Looks now and then whether the claim was answered, and says so once: with true, or with
+	// false for a link that itch.io did not know.
+	async awaitAnswer() {
+		clearTimeout(this.waiting);
+		const get = (file) => fetch(`data/${file}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+		const [supporters, refused] = document.hidden ? [] : await Promise.all([get('supporters.json'), get('refused.json')]);
+		if (supporters) this.supporters = supporters;
+		const yes = !!this.supporters[this.me.pubkey];
+		if (yes || refused?.includes(this.me.claimed)) {
+			this.me.claimed = false;
+			if (yes) this.songs.holdNames((await get('songs.json'))?.held);
+			this.onAnswer?.(yes);
+			this.songs.changed();
+		} else this.waiting = setTimeout(() => this.awaitAnswer(), ANSWER_MS);
 	}
 
 	get isEditor() {

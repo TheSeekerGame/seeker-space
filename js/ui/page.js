@@ -20,6 +20,8 @@ import { openShare } from './share.js';
 
 const TITLE = document.title;
 const SEEN_MS = 250;
+// How often the heart on top beats.
+const BEAT_MS = 45000;
 
 export class Page {
 	constructor(root) {
@@ -38,9 +40,11 @@ export class Page {
 		this.you = you;
 		this.stream = new Stream(this);
 		this.reports = link(this, { reports: true }, { hidden: true });
+		this.support = h('button', { class: 'btn support', onclick: () => ((this.asked = true), openSupport(this)), 'aria-label': 'support' }, icon('heart'), h('span', {}, 'support'));
+		this.net.onAnswer = (yes) => toast(yes ? 'confirmed — thank you' : 'itch.io does not know that link — try it again');
 		this.bar = h('footer', { class: 'bar', hidden: true });
 		root.replaceChildren(
-			h('header', { class: 'top' }, link(this, {}, { class: 'brand' }, TITLE), h('button', { class: 'btn support', onclick: () => openSupport(this), 'aria-label': 'support' }, icon('heart'), h('span', {}, 'support')), h('a', { class: 'btn primary', href: STUDIO }, icon('roll'), h('b', {}, 'make', h('span', {}, ' a song'))), this.stream.door, you),
+			h('header', { class: 'top' }, link(this, {}, { class: 'brand' }, TITLE), this.support, h('a', { class: 'btn primary', href: STUDIO }, icon('roll'), h('b', {}, 'make', h('span', {}, ' a song'))), this.stream.door, you),
 			this.main,
 			h('nav', { class: 'foot' }, this.reports, link(this, { supporters: true }, {}, 'supporters'), h('button', { type: 'button', onclick: openRules }, 'rules'), h('a', { href: STUDIO }, 'seeker audio'), h('a', { href: '../seeker-art/' }, 'seeker art'), h('a', { href: 'https://github.com/TheSeekerGame/seeker-space', rel: 'noopener' }, 'open source'), h('a', { href: 'https://x.com/TheSeekerGame', rel: 'noopener' }, 'the seeker')),
 			this.bar,
@@ -61,6 +65,16 @@ export class Page {
 			if (song) this.press(song, this.playlist.length ? this.playlist : this.view.playlist?.());
 		});
 		setInterval(() => this.tick(), SEEN_MS);
+		setTimeout(() => this.beat(), 15000);
+		setInterval(() => this.beat(), BEAT_MS);
+	}
+
+	// The heart beats now and then, for those who have not given anything or looked yet, and
+	// not while something else on top wants to be pressed.
+	beat() {
+		if (document.hidden || this.asked || this.net.supporters[this.me.pubkey] || this.me.claimed || this.you.classList.contains('urgent') || document.querySelector('.scrim')) return;
+		this.support.classList.add('beat');
+		setTimeout(() => this.support.classList.remove('beat'), 3800);
 	}
 
 	async open() {

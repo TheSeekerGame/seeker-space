@@ -25,8 +25,8 @@ export const RESERVED = ['SEEKER', 'THE SEEKER', 'THE SEEKER GAME', 'SEEKER SPAC
 // Names handed to whom they belong to, whoever took them first: { 'name': public key as 64 letters }.
 export const GIVEN = {};
 
-// The donation on itch.io. Whoever gave something gets a number by their name.
+// The donation on itch.io. Whoever gave something gets the eye by their name, and the name for themselves.
 export const SUPPORT = { page: 'https://c12hz.itch.io/donation', game: 4576323 };
 
-// Claims of a number are readable only with the other half of this key (js/claim.js).
+// Claims are readable only with the other half of this key (js/claim.js).
 export const CLAIM_KEY = (LOCAL && query.get('claims')) || 'BPhpKb/TefXWbjMOCT3Olgtx1+60eGSMPMpq14MjiMBwMhYHhsMUVDC9XZtv0qoYU0OrKFRjyBSEOQ6sLuhhuH0=';

@@ -3,39 +3,46 @@
 import { h, modal, toast } from '../studio.js';
 import { SUPPORT } from '../config.js';
 import { downloadKey } from '../claim.js';
-import { button, link, face, numberMark, known, fill } from './parts.js';
+import { button, icon, link, face, eyeMark, known, fill } from './parts.js';
 import { card } from './person.js';
 
-const nextNumber = (supporters) => Math.max(0, ...Object.values(supporters).map((s) => s.n)) + 1;
+const ON_ITS_WAY = 'Sent. It is confirmed in about 10 minutes.';
 
 export function openSupport(page) {
 	const { net, me, songs } = page;
 	me.begin();
-	const number = net.supporters[me.pubkey]?.n;
-	const input = h('input', { type: 'text', placeholder: `${SUPPORT.page}/download/…`, autocomplete: 'off', spellcheck: false, 'aria-label': 'your download link from itch.io' });
-	const go = h('button', { class: 'btn', type: 'submit' }, 'get my number');
-	const note = h('p', { class: 'small', role: 'status' }, me.claimed && !number ? 'Your link was sent. The number is here within an hour.' : '');
+	const gave = !!net.supporters[me.pubkey];
+	const input = h('input', { type: 'text', placeholder: 'the link', autocomplete: 'off', spellcheck: false, 'aria-label': 'your download link from itch.io' });
+	const go = h('button', { class: 'btn', type: 'submit' }, 'confirm');
+	const note = h('p', { class: 'small', role: 'status' }, me.claimed && !gave ? ON_ITS_WAY : '');
 	const claim = async () => {
 		const key = downloadKey(input.value, SUPPORT.page);
-		if (!key) return (note.textContent = 'This is not the link from itch.io. It is on the page after you pay, and in their email.');
+		if (!key) return (note.textContent = `This is not the link from itch.io. It begins with ${SUPPORT.page}/download/`);
 		go.disabled = true;
 		try {
 			await net.claim(key);
 			input.value = '';
-			note.textContent = 'Sent. The number is here within an hour.';
+			note.textContent = ON_ITS_WAY;
 			page.update();
 		} catch {
 			toast('no answer from the network — try again');
 		}
 		go.disabled = false;
 	};
-	const name = songs.nameOf(me.pubkey);
-	const shown = number || nextNumber(net.supporters);
+	const name = songs.ownName(me.pubkey) ? songs.nameOf(me.pubkey) : me.name || 'you';
+	const donate = (label) => h('a', { class: 'btn primary', href: SUPPORT.page, target: '_blank', rel: 'noopener' }, icon('heart'), label);
 	const box = modal([
-		card(page, me.pubkey, { number: shown, name: name === 'someone' ? me.name || 'you' : name, size: 84 }),
-		h('ul', { class: 'gifts' }, h('li', {}, h('b', {}, `№${shown}`), number ? ' yours for good' : ' by your name, for good'), h('li', {}, 'a ring of light around your picture'), h('li', {}, 'a background that moves'), h('li', {}, 'a place among the ', link(page, { supporters: true }, { onclick: undefined, class: 'to-list' }, 'supporters'))),
-		h('div', { class: 'actions left' }, h('a', { class: 'btn primary', href: SUPPORT.page, target: '_blank', rel: 'noopener' }, number ? 'donate again' : 'donate on itch.io')),
-		...(number || !net.takesClaims ? [] : [h('form', { class: 'row', onsubmit: (e) => (e.preventDefault(), claim()) }, input, go), h('p', { class: 'small' }, 'After you pay, paste the download link you get.'), note]),
+		card(page, me.pubkey, { gave: true, name, size: 84 }),
+		h('ul', { class: 'gifts' }, h('li', {}, 'your name is yours alone'), h('li', {}, 'the Seeker’s eye by your name'), h('li', {}, 'a ring of light around your picture'), h('li', {}, 'a background that moves'), h('li', {}, 'a place among the ', link(page, { supporters: true }, { onclick: undefined, class: 'to-list' }, 'supporters'))),
+		...(gave || !net.takesClaims
+			? [h('p', {}, gave ? 'All of it is yours for good. Thank you.' : ''), h('div', { class: 'actions left' }, donate(gave ? 'donate again' : 'donate on itch.io'))]
+			: [
+					h('ol', { class: 'steps' },
+						h('li', {}, h('p', {}, 'Give as much as you like.'), donate('donate on itch.io')),
+						h('li', {}, h('p', {}, 'itch.io gives you a download link, on the page and by email. Copy it.')),
+						h('li', {}, h('p', {}, 'Paste it here.'), h('form', { class: 'row', onsubmit: (e) => (e.preventDefault(), claim()) }, input, go), note),
+					),
+				]),
 		h('p', { class: 'small' }, 'Everything here is free and open. This keeps it going.'),
 	]);
 	box.box.classList.add('wide');
@@ -55,14 +62,13 @@ export class SupportersView {
 	update() {
 		const { page } = this;
 		const all = Object.entries(page.net.supporters).sort(([, a], [, b]) => a.n - b.n);
-		fill(this.list, all.map(([pubkey, { n }]) => {
+		fill(this.list, all.map(([pubkey]) => {
 			const key = `${pubkey} ${known(page, pubkey)}`;
-			if (!this.made.has(key)) this.made.set(key, link(page, { by: pubkey }, { class: 'one' }, face(page, pubkey, 76), h('span', {}, page.songs.nameOf(pubkey)), numberMark(n)));
+			if (!this.made.has(key)) this.made.set(key, link(page, { by: pubkey }, { class: 'one' }, face(page, pubkey, 76), h('span', {}, page.songs.nameOf(pubkey)), eyeMark()));
 			return this.made.get(key);
 		}));
-		const next = nextNumber(page.net.supporters);
-		if (next === this.next) return;
-		this.next = next;
-		this.free.replaceChildren(h('p', { class: 'muted' }, `№${next} is free`), button('heart', 'support', () => openSupport(page)));
+		if (this.any === !!all.length) return;
+		this.any = !!all.length;
+		this.free.replaceChildren(...(all.length ? [] : [h('p', { class: 'muted' }, 'nobody yet — be the first')]), button('heart', 'support', () => openSupport(page)));
 	}
 }

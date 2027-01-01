@@ -130,7 +130,7 @@ export class Stream {
 			const act = own || page.net.isEditor ? h('button', { class: 'act', 'aria-label': 'take it away', onclick: () => this.takeAway(message, own) }, iconEl('close')) : null;
 			return h('div', { class: 'line-of said' }, pic, h('div', {}, h('p', { class: 'by' }, who, time, act), message.text ? h('p', { class: 'text' }, message.text) : null, song ? this.little(song) : null));
 		}
-		if (item.number) return h('div', { class: 'line-of' }, pic, h('div', {}, h('p', { class: 'by' }, who, h('span', {}, `is supporter №${item.number}`), time)));
+		if (item.number) return h('div', { class: 'line-of' }, pic, h('div', {}, h('p', { class: 'by' }, who, h('span', {}, 'supports SEEKER SPACE'), time)));
 		const { songs, of } = item;
 		const song = songs.at(-1);
 		return h('div', { class: 'line-of' }, pic, h('div', {}, h('p', { class: 'by' }, who, h('span', {}, of ? 'remixed ' : songs.length > 1 ? `put out ${many(songs.length, 'song')}` : 'put out a song', of ? link(page, { song: of.key }, { class: 'title' }, of.title) : null), time), this.little(song)));
@@ -170,8 +170,6 @@ export class Stream {
 		}
 		if (hasLink(text)) return toast('only links to songs here');
 		if (Date.now() - (this.sent || 0) < 1500) return;
-		const taken = !page.me.name && !page.songs.isFree(this.name.value, page.me.pubkey);
-		if (taken) return toast('this name is taken'), this.name.focus();
 		this.sent = Date.now();
 		if (!page.me.name && this.name.value.trim()) page.me.name = this.name.value;
 		this.input.value = '';

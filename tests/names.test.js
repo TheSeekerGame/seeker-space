@@ -1,4 +1,4 @@
-// Names: first come, first served, and nobody can pass for somebody else. Reports as well.
+// Names: whose they are, and that nobody can pass for a supporter. Reports as well.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,60 +28,59 @@ test('names that look the same are the same', () => {
 	assert.equal(lookOf('🌫️ !'), '');
 });
 
-test('whoever was there first has the name, however early others say they were', async () => {
+const gave = (...all) => Object.fromEntries(all.map((secret, i) => [who(secret), { n: i + 1, at: now }]));
+
+test('anyone may use any name; a supporter has it for themselves', async () => {
 	let songs = make();
-	songs.take(await song(ana, 'Anna', now - 100));
-	assert.ok(!songs.isFree('anna', who(bo)), 'taken before the copy says so');
-	assert.ok(songs.isFree('anna', who(ana)));
-	songs.settleNames(now);
-	songs = copy(songs);
 	songs.take(await song(bo, 'ANNA', now - 90 * DAY));
-	songs.settleNames(now);
-	assert.equal(songs.holderOf('anna'), who(ana));
+	songs.take(await song(ana, 'Anna', now - 100));
+	songs.settleNames({}, now);
+	assert.deepEqual([songs.nameOf(who(ana)), songs.nameOf(who(bo)), songs.held.size], ['Anna', 'ANNA', 0]);
+	songs.settleNames(gave(ana), now);
+	songs = copy(songs);
 	assert.equal(songs.nameOf(who(ana)), 'Anna');
 	assert.equal(songs.nameOf(who(bo)), `ANNA ·${who(bo).slice(0, 4)}`);
+	assert.deepEqual([songs.isFree('ânna', who(bo)), songs.isFree('anna', who(ana)), songs.isFree('anna', null), songs.isFree('else', who(bo))], [false, true, false, true]);
+	songs.settleNames({ [who(ana)]: { n: 2 }, [who(bo)]: { n: 1 } }, now);
+	assert.equal(songs.holderOf('anna'), who(ana), 'who had it keeps it');
 	const before = JSON.stringify(songs.pack());
 	const same = copy(songs);
-	same.settleNames(now + 60);
+	same.settleNames(gave(ana, bo), now + 60);
 	assert.equal(JSON.stringify(same.pack()), before, 'the same again is no change');
 });
 
-test('a name given up is free a month later; one without a song does not last', async () => {
+test('a name given up is free a month later, and moves with the donation at once', async () => {
 	const songs = make();
 	songs.take(await song(ana, 'mist', now - 50));
-	songs.settleNames(now);
+	songs.settleNames(gave(ana), now);
 	songs.take(await profile(ana, 'fog', now - 10));
-	songs.settleNames(now);
-	assert.equal(songs.holderOf('fog'), who(ana));
-	assert.ok(!songs.isFree('mist', who(bo)));
-	songs.settleNames(now + 31 * DAY);
-	assert.ok(songs.isFree('mist', who(bo)));
-	songs.take(await profile(cy, 'rain', now));
-	songs.settleNames(now);
-	assert.equal(songs.holderOf('rain'), who(cy));
-	songs.settleNames(now + 31 * DAY);
-	songs.settleNames(now + 62 * DAY);
-	assert.equal(songs.holderOf('rain'), null);
+	songs.settleNames(gave(ana), now);
+	assert.deepEqual([songs.holderOf('fog'), songs.holderOf('mist')], [who(ana), who(ana)]);
+	songs.settleNames(gave(ana), now + 31 * DAY);
+	assert.deepEqual([songs.holderOf('fog'), songs.holderOf('mist')], [who(ana), null]);
+	songs.take(await profile(cy, 'fog', now));
+	songs.settleNames(gave(cy), now);
+	assert.equal(songs.holderOf('fog'), who(cy));
 });
 
 test('some names are kept for the house, and the hidden keep none', async () => {
 	const songs = make();
 	songs.take(await song(bo, 'Seeker Space', now - 50));
 	songs.take(await song(cy, 'cy', now - 50));
-	songs.settleNames(now);
-	assert.equal(songs.holderOf('seeker space'), who(editor));
+	songs.settleNames(gave(bo, cy), now);
+	assert.deepEqual([songs.holderOf('seeker space'), songs.holderOf('cy')], [who(editor), who(cy)]);
 	assert.match(songs.nameOf(who(bo)), /·/);
 	songs.take(await signEvent({ kind: KIND.list, tags: [['d', HIDDEN], ['p', who(cy)]] }, editor));
-	songs.settleNames(now);
+	songs.settleNames(gave(bo, cy), now);
 	assert.equal(songs.holderOf('cy'), null);
 	assert.equal(songs.nameOf('f'.repeat(64)), 'someone');
 });
 
-test('a name can be handed to whom it belongs to', async () => {
+test('a name can be handed to whom it belongs to, whoever gave something', async () => {
 	const songs = new Songs({ topic, editors: [who(editor)], given: { 'Big Artist': who(ana) } });
 	songs.take(await song(bo, 'big artist', now - 500));
 	songs.take(await song(ana, 'Big Artist', now - 5));
-	songs.settleNames(now);
+	songs.settleNames(gave(bo), now);
 	assert.deepEqual([songs.nameOf(who(ana)), songs.nameOf(who(bo))], ['Big Artist', `big artist ·${who(bo).slice(0, 4)}`]);
 });
 

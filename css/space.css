@@ -174,11 +174,53 @@ p a {
 	white-space: pre;
 }
 
-.number svg.eye {
+.mark svg {
 	display: inline-block;
 	width: 17px;
 	height: 10px;
+	color: var(--white);
 	vertical-align: -1px;
+	filter: drop-shadow(0 0 3px #ffffff80);
+}
+
+.mark svg.star {
+	width: 12px;
+	height: 12px;
+	vertical-align: -2px;
+	filter: none;
+}
+
+.card h1 .mark svg.eye {
+	width: 32px;
+	height: 19px;
+	filter: drop-shadow(0 0 7px #ffffff90);
+}
+
+.card h1 .mark svg.star {
+	width: 20px;
+	height: 20px;
+}
+
+/* A heartbeat, now and then. */
+.support.beat {
+	color: var(--text);
+	animation: urge 1.8s ease-out 2;
+}
+
+.support.beat svg {
+	animation: heart 1.8s ease-in-out 2;
+}
+
+@keyframes heart {
+	14%,
+	42% {
+		transform: scale(1.28);
+	}
+
+	28%,
+	60% {
+		transform: none;
+	}
 }
 
 .heart.given {
@@ -488,7 +530,7 @@ p a {
 	color: var(--muted);
 }
 
-.number {
+.mark {
 	margin-left: 5px;
 	font-size: 10px;
 	color: var(--text-2);
@@ -777,7 +819,7 @@ p a {
 	overflow-wrap: anywhere;
 }
 
-.card h1 .number {
+.card h1 .mark {
 	margin-left: 12px;
 	font-size: 14px;
 	vertical-align: middle;
@@ -865,7 +907,7 @@ p a {
 	overflow-wrap: anywhere;
 }
 
-.people .number {
+.people .mark {
 	margin: -8px 0 0;
 }
 
@@ -1315,9 +1357,47 @@ p a {
 	color: var(--line-3);
 }
 
-.gifts b {
-	font-weight: 500;
-	color: var(--text);
+.steps {
+	display: grid;
+	gap: 16px;
+	margin: 0;
+	padding: 18px 0 0;
+	border-top: 1px solid var(--line);
+	list-style: none;
+	counter-reset: step;
+}
+
+.steps li {
+	position: relative;
+	padding-left: 38px;
+	counter-increment: step;
+}
+
+.steps li::before {
+	content: counter(step);
+	position: absolute;
+	left: 0;
+	top: -2px;
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border: 1px solid var(--line-3);
+	border-radius: 50%;
+	font-size: 11px;
+}
+
+.steps p {
+	margin: 0;
+}
+
+.steps .btn.primary,
+.steps .row {
+	margin-top: 10px;
+}
+
+.modal .steps p.small {
+	margin: 10px 0 0;
 }
 
 .gifts a {

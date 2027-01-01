@@ -4,6 +4,7 @@ import { h, svg, iconEl } from '../studio.js';
 import { readSong } from '../studio.js';
 import { art } from '../art.js';
 import { EDITORS } from '../config.js';
+import { clean, NAME_LENGTH } from '../songs.js';
 
 const line = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
@@ -16,6 +17,8 @@ const ICONS = {
 	note: line('<path d="M9.500 17.500V5.500l9-2v12"/><circle cx="7" cy="17.500" r="2.500"/><circle cx="16" cy="15.500" r="2.500"/>'),
 	send: line('<path d="M12 19V5"/><path d="m6 11 6-6 6 6"/>'),
 	picture: line('<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9.500" r="1.600"/><path d="m5 18 5-5 3 3 2.500-2.500L19 17"/>'),
+	// By the names of those who pick the songs.
+	star: '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.00 0.60L13.80 8.88L21.87 6.30L15.60 12.00L21.87 17.70L13.80 15.12L12.00 23.40L10.20 15.12L2.13 17.70L8.40 12.00L2.13 6.30L10.20 8.88z"/></svg>',
 	pin: line('<path d="M9 4h6l-.8 6 3.300 3.500h-11L9.800 10z"/><path d="M12 13.500V20"/>'),
 	pick: line('<path d="m12 3.500 2.500 5.600 6 .6-4.500 4.100 1.300 6L12 16.700l-5.300 3.100 1.300-6L3.500 9.700l6-.6z"/>'),
 };
@@ -97,37 +100,31 @@ export function cover(song, size, { unreadable } = {}) {
 }
 
 // Someone's picture, round; with a ring of light for supporters.
-export function face(page, pubkey, size, profile = page.net.profile(pubkey), number = page.net.supporters[pubkey]?.n) {
-	return h('span', { class: `pic ${number ? 'ringed' : ''}`, style: { '--size': `${size}px` } }, picture(profile.face, (kit) => kit.artFor(pubkey, { format: 'face' }), size));
+export function face(page, pubkey, size, profile = page.net.profile(pubkey), gave = !!page.net.supporters[pubkey]) {
+	return h('span', { class: `pic ${gave ? 'ringed' : ''}`, style: { '--size': `${size}px` } }, picture(profile.face, (kit) => kit.artFor(pubkey, { format: 'face' }), size));
 }
 
 export const banner = (page, pubkey, profile = page.net.profile(pubkey)) => picture(profile.banner, (kit) => kit.artFor(pubkey, { format: 'banner' }), 1480, 300, 'banner-picture');
 
 // What anything that shows someone has to follow.
-export const known = (page, pubkey, song = null) => [page.songs.nameOf(pubkey, song), page.songs.profiles.get(pubkey)?.at, page.net.supporters[pubkey]?.n].join();
+export const known = (page, pubkey, song = null) => [page.songs.nameOf(pubkey, song), page.songs.profiles.get(pubkey)?.at, !!page.net.supporters[pubkey]].join();
 
-export const numberMark = (number) => (number ? h('small', { class: 'number', title: `supporter ${number}` }, `№${number}`) : null);
+// The Seeker's eye, by the names of those who gave something.
+export const eyeMark = () => h('small', { class: 'mark', title: 'supporter' }, icon('roll'));
 
-// Someone's name, with the number they have for supporting this. `size` is for their picture.
+// Someone's name, with the eye if they support this. `size` is for their picture.
 export function person(page, pubkey, song = null, { size = 0 } = {}) {
-	// Anyone can take any name; only an editor has the star.
-	return link(page, { by: pubkey }, { class: 'person' }, size ? face(page, pubkey, size) : null, h('span', {}, page.songs.nameOf(pubkey, song)), EDITORS.includes(pubkey) ? h('small', { class: 'number', title: 'picks the songs' }, icon('roll')) : null, numberMark(page.net.supporters[pubkey]?.n));
+	return link(page, { by: pubkey }, { class: 'person' }, size ? face(page, pubkey, size) : null, h('span', {}, page.songs.nameOf(pubkey, song)), EDITORS.includes(pubkey) ? h('small', { class: 'mark', title: 'picks the songs' }, icon('star')) : null, page.net.supporters[pubkey] ? eyeMark() : null);
 }
 
-// Says under a field for a name when the name is somebody else's. `ok()` is whether it may be
-// taken, and points there if not.
-export function nameGuard(page, input) {
+// Says under a field for a name when the name is reserved by somebody else, and how it would
+// look then.
+export function nameNote(page, input) {
 	const note = h('p', { class: 'small taken', role: 'status' });
-	const free = () => page.songs.isFree(input.value, page.me.pubkey);
-	const look = () => {
-		const yes = free();
-		note.textContent = yes ? '' : 'this name is taken';
-		input.classList.toggle('bad', !yes);
-		return yes;
-	};
+	const look = () => (note.textContent = page.songs.isFree(input.value, page.me.pubkey) ? '' : page.me.pubkey ? `reserved — you would be ${page.songs.marked(clean(input.value, NAME_LENGTH), page.me.pubkey)}` : 'reserved — yours would have a mark after it');
 	input.addEventListener('input', look);
 	look();
-	return { note, ok: () => look() || (input.focus(), false) };
+	return note;
 }
 
 // Puts elements into a place, moving only what has moved.
