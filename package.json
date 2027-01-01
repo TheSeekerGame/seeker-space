@@ -1,0 +1,12 @@
+{
+	"name": "playfield",
+	"private": true,
+	"type": "module",
+	"description": "Songs as links: publish, play, and remix what SEEKER AUDIO makes. No build step; these scripts are for development.",
+	"license": "AGPL-3.0-or-later",
+	"scripts": {
+		"start": "node tools/serve.mjs",
+		"test": "node --test tests/*.test.js",
+		"collect": "node tools/collect.mjs"
+	}
+}

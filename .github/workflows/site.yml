@@ -1,0 +1,55 @@
+# Publishes the page, and a few times an hour brings its copy of the songs up to date.
+name: site
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '4,19,34,49 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: site
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - if: github.event_name == 'push'
+        run: npm test
+      - run: node tools/collect.mjs
+      - run: node tools/supporters.mjs
+        env:
+          ITCH_API_KEY: ${{ secrets.ITCH_API_KEY }}
+          CLAIM_SECRET: ${{ secrets.CLAIM_SECRET }}
+      - name: keep what is new
+        id: keep
+        run: |
+          git add data
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='playfield' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'New songs'
+          git pull -q --rebase
+          git push -q
+          echo 'new=yes' >> "$GITHUB_OUTPUT"
+      - if: github.event_name != 'schedule' || steps.keep.outputs.new
+        run: mkdir site && cp -r index.html favicon.png og.png LICENSE css js data site/
+      - if: github.event_name != 'schedule' || steps.keep.outputs.new
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - if: github.event_name != 'schedule' || steps.keep.outputs.new
+        id: deploy
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- The link-preview card (og.png), drawn from the picks. Run npm start, then:
+     chrome --headless --hide-scrollbars --window-size=1200,630 \
+       --virtual-time-budget=20000 --screenshot=og.png http://127.0.0.1:8480/playfield/tools/og.html -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>PLAYFIELD link preview</title>
+		<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600&display=swap" rel="stylesheet" />
+		<style>
+			body { margin: 0; width: 1200px; height: 630px; overflow: hidden; background: #000; color: #ececef; font-family: 'JetBrains Mono', monospace; }
+			div { position: absolute; left: 22px; top: 18px; display: grid; grid-template-columns: repeat(5, 212px); gap: 170px 24px; }
+			canvas { width: 212px; height: 212px; }
+			h1 { position: absolute; left: 0; right: 0; top: 264px; margin: 0; padding: 0 0 0 0.3em; text-align: center; font-size: 84px; line-height: 1.2; font-weight: 600; letter-spacing: 0.3em; }
+		</style>
+	</head>
+	<body>
+		<div></div>
+		<h1>PLAYFIELD</h1>
+		<script type="module">
+			import { readSong, drawCover } from '../js/studio.js';
+			const { songs } = await (await fetch('../data/songs.json')).json();
+			for (const event of songs.slice(0, 10)) {
+				const canvas = document.createElement('canvas');
+				document.querySelector('div').append(canvas);
+				drawCover(canvas, await readSong(event.tags.find((t) => t[0] === 'song')[1]), 472);
+			}
+			await document.fonts.load('600 84px "JetBrains Mono"');
+			document.title = 'ready';
+		</script>
+	</body>
+</html>

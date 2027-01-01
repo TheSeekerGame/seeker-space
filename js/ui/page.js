@@ -1,0 +1,224 @@
+// The page: where you are in it, what plays, and the bar that stays at the bottom.
+
+import { h, Player, toast, iconEl } from '../studio.js';
+import { STUDIO } from '../config.js';
+import { isKey } from '../songs.js';
+import { encodeKey, decodeKey } from '../nostr/bech32.js';
+import { Me } from '../me.js';
+import { Network } from '../network.js';
+import { icon, button, link, person, cover, compOf, Tile } from './parts.js';
+import { Home } from './home.js';
+import { SongView } from './song.js';
+import { PersonView } from './person.js';
+import { openPublish } from './publish.js';
+import { openSupport } from './support.js';
+import { openShare } from './share.js';
+
+const TITLE = document.title;
+const SEEN_MS = 250;
+
+export class Page {
+	constructor(root) {
+		this.me = new Me();
+		this.net = new Network(this.me);
+		this.songs = this.net.songs;
+		this.player = new Player();
+		this.current = null;
+		this.playlist = [];
+		this.tiles = new Map();
+		this.main = h('main', {});
+		this.dot = h('i', { class: 'dot', hidden: true });
+		const you = h('a', { class: 'btn icon you', href: '?you', 'aria-label': 'you', title: 'you', onclick: (e) => (e.preventDefault(), this.go({ you: true })) }, icon('person'), this.dot);
+		this.bar = h('footer', { class: 'bar', hidden: true });
+		root.replaceChildren(
+			h('header', { class: 'top' }, link(this, {}, { class: 'brand' }, 'PLAYFIELD'), h('a', { class: 'btn primary', href: STUDIO }, '✦ make a song'), you),
+			this.main,
+			h('nav', { class: 'foot' }, h('button', { onclick: () => openSupport(this) }, 'support'), h('a', { href: STUDIO }, 'seeker audio'), h('a', { href: 'https://github.com/TheSeekerGame/playfield', rel: 'noopener' }, 'open source'), h('a', { href: 'https://x.com/TheSeekerGame', rel: 'noopener' }, 'the seeker')),
+			this.bar,
+		);
+		this.buildBar();
+
+		this.songs.subscribe(() => this.update());
+		this.player.on('change', () => this.update());
+		this.player.on('end', () => this.next());
+		addEventListener('popstate', () => this.arrive());
+		document.addEventListener('pointerdown', () => this.player.audio.ctx && this.player.audio.wake(), { capture: true });
+		document.addEventListener('keydown', (event) => {
+			if (event.code !== 'Space' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+			if (/^(INPUT|TEXTAREA|BUTTON|A|VIDEO)$/.test(event.target.tagName) || document.querySelector('.scrim')) return;
+			event.preventDefault();
+			const song = this.view?.song || this.current || this.view?.playlist?.()[0];
+			if (song) this.press(song, this.playlist.length ? this.playlist : this.view.playlist?.());
+		});
+		setInterval(() => this.tick(), SEEN_MS);
+	}
+
+	async open() {
+		const query = new URLSearchParams(location.search);
+		this.arrive();
+		await this.net.open();
+		if (query.has('publish')) openPublish(this, { payload: query.get('publish'), from: query.get('from') });
+	}
+
+	// --- Where you are -----------------------------------------------------------------
+
+	address({ song, by, you, fresh }) {
+		const query = new URLSearchParams();
+		if (song) query.set('song', song);
+		if (by) query.set('by', encodeKey('npub', by));
+		// What a developer set stays.
+		for (const keep of ['relays', 'topic', 'editors', 'claims']) if (new URLSearchParams(location.search).has(keep)) query.set(keep, new URLSearchParams(location.search).get(keep));
+		const text = [you ? 'you' : fresh ? 'new' : '', query.toString()].filter(Boolean).join('&');
+		return text ? `?${text}` : location.pathname;
+	}
+
+	go(to, { replace = false } = {}) {
+		history[replace ? 'replaceState' : 'pushState'](null, '', this.address(to));
+		this.arrive();
+	}
+
+	arrive() {
+		const query = new URLSearchParams(location.search);
+		const song = query.get('song');
+		const by = query.has('you') ? 'me' : decodeKey('npub', query.get('by')) || null;
+		this.view?.leave?.();
+		this.view = isKey(song) ? new SongView(this, song) : by ? new PersonView(this, by) : new Home(this, query.has('new'));
+		this.main.replaceChildren(this.view.el);
+		scrollTo(0, 0);
+		this.update();
+	}
+
+	update() {
+		this.view?.update();
+		document.title = this.player.playing && this.current ? `${this.current.title} — ${TITLE}` : this.view?.title ? `${this.view.title} — ${TITLE}` : TITLE;
+		const { pubkey, seen } = this.me;
+		this.dot.hidden = !pubkey || !this.songs.newsFor(pubkey).some((n) => n.at > seen);
+		this.updateBar();
+	}
+
+	// One tile for each song, for as long as the page is open.
+	tile(song, playlist, more) {
+		const id = `${song.event.id}`;
+		let tile = this.tiles.get(id);
+		if (!tile) this.tiles.set(id, (tile = new Tile(this, song, { playlist: () => tile.playlist() })));
+		tile.playlist = playlist;
+		return tile.update(more);
+	}
+
+	// What cannot be played is not shown.
+	unreadable(song) {
+		this.songs.songs.delete(song.key);
+		this.songs.byAddress.delete(song.address);
+		this.songs.changed();
+	}
+
+	// --- What plays --------------------------------------------------------------------
+
+	// Plays a song, or stops it if it is the one playing. `playlist` is what comes after it.
+	async press(song, playlist = null) {
+		if (this.current?.key === song.key && (this.player.playing || this.player.waiting)) return this.player.stop();
+		this.playlist = playlist || this.playlist;
+		this.current = song;
+		const starting = this.player.audio.start();
+		let comp;
+		try {
+			comp = await compOf(song);
+		} catch {
+			toast('this song cannot be played here');
+			return this.unreadable(song);
+		}
+		if (this.current !== song) return;
+		try {
+			await starting;
+			await this.player.play(comp);
+		} catch (error) {
+			console.warn('play', error);
+			return toast('no sound here — reload to try again');
+		}
+		this.lookAhead();
+	}
+
+	get following() {
+		const at = this.playlist.findIndex((s) => s.key === this.current?.key);
+		return this.playlist.length > 1 ? this.playlist[(at + 1) % this.playlist.length] : null;
+	}
+
+	next() {
+		const song = this.following;
+		if (song) this.press(song);
+	}
+
+	// The next one starts at once if it was listened to beforehand.
+	lookAhead() {
+		clearTimeout(this.ahead);
+		this.ahead = setTimeout(() => {
+			if (this.following && this.player.playing) compOf(this.following).then((comp) => this.player.prepare(comp), () => {});
+		}, 1500);
+	}
+
+	remixUrl(song) {
+		return `${STUDIO}?s=${song.payload}&from=${song.key}`;
+	}
+
+	async like(song) {
+		try {
+			await this.net.like(song);
+		} catch {
+			toast('no answer from the network — try again');
+		}
+	}
+
+	share(song) {
+		openShare(this, song);
+	}
+
+	// --- The bar ------------------------------------------------------------------------
+
+	buildBar() {
+		this.line = h('i', { class: 'line' });
+		this.thumb = h('div', { class: 'thumb' });
+		this.words = h('div', { class: 'words' });
+		this.toggle = h('button', { class: 'btn icon', onclick: () => this.current && this.press(this.current) });
+		this.skip = h('button', { class: 'btn icon', 'aria-label': 'next', title: 'next', onclick: () => this.next() }, icon('next'));
+		this.heart = h('button', { class: 'btn icon heart', onclick: () => this.like(this.current) }, icon('heart'));
+		this.remix = h('a', { class: 'btn', title: 'open it in the studio and make your own version' }, icon('remix'), h('span', {}, 'remix'));
+		this.bar.append(this.line, this.thumb, this.words, this.toggle, this.skip, this.heart, this.remix);
+	}
+
+	updateBar() {
+		const song = this.current;
+		// Its own page says all that the bar would.
+		this.bar.hidden = !song || this.view?.key === song.key;
+		if (!song) return;
+		const on = this.player.playing || this.player.waiting;
+		const key = [song.event.id, this.songs.nameOf(song.pubkey, song)].join();
+		if (this.barOf !== key) {
+			this.barOf = key;
+			this.thumb.replaceChildren(link(this, { song: song.key }, { 'aria-label': song.title }, cover(song, 44)));
+			this.words.replaceChildren(link(this, { song: song.key }, { class: 'title' }, song.title), person(this, song.pubkey, song));
+			this.remix.href = this.remixUrl(song);
+		}
+		if (this.barOn !== on) {
+			this.barOn = on;
+			this.toggle.replaceChildren(iconEl(on ? 'stop' : 'play'));
+			this.toggle.setAttribute('aria-label', on ? 'stop' : 'play');
+		}
+		this.bar.classList.toggle('waiting', this.player.waiting);
+		this.skip.hidden = !this.following;
+		this.mark(this.heart, song);
+	}
+
+	// A heart, full where it is given.
+	mark(el, song) {
+		const liked = !!this.me.pubkey && !!this.songs.likedBy(song, this.me.pubkey);
+		el.classList.toggle('given', liked);
+		el.setAttribute('aria-pressed', String(liked));
+		el.setAttribute('aria-label', liked ? 'take the like back' : 'like');
+	}
+
+	tick() {
+		if (this.player.playing && !document.hidden) this.line.style.transform = `scaleX(${this.player.progress.toFixed(4)})`;
+	}
+}
+
+export { button };

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<title>PLAYFIELD</title>
+		<meta name="description" content="Songs made with SEEKER AUDIO. Play them, remix them, publish yours." />
+		<meta name="theme-color" content="#000000" />
+		<meta property="og:type" content="website" />
+		<meta property="og:title" content="PLAYFIELD" />
+		<meta property="og:description" content="Songs made with SEEKER AUDIO. Play them, remix them, publish yours." />
+		<meta property="og:image" content="https://theseekergame.github.io/playfield/og.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="twitter:site" content="@TheSeekerGame" />
+		<meta name="twitter:title" content="PLAYFIELD" />
+		<meta name="twitter:image" content="https://theseekergame.github.io/playfield/og.png" />
+		<link rel="icon" href="favicon.png" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+		<link rel="stylesheet" href="css/playfield.css" />
+		<link rel="modulepreload" href="../seeker-audio/v2/js/embed.js" />
+	</head>
+	<body>
+		<div id="app"><noscript>PLAYFIELD needs JavaScript and Web Audio.</noscript></div>
+		<script>
+			// Shown only when the page cannot start.
+			addEventListener('error', function () {
+				if (window.playfield) return;
+				var root = document.getElementById('app');
+				if (!root.firstElementChild || root.firstElementChild.tagName === 'NOSCRIPT') root.innerHTML = '<p class="empty">this page could not start — <a href="">reload</a></p>';
+			}, true);
+		</script>
+		<script type="module" src="js/main.js"></script>
+	</body>
+</html>

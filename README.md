@@ -1,0 +1,50 @@
+# Playfield
+
+Songs made with [SEEKER AUDIO](https://github.com/TheSeekerGame/seeker-audio): play them, remix them, publish yours.
+
+**https://theseekergame.github.io/playfield/**
+
+A song here is not a recording. It is a few hundred characters that the engine turns into sound in your browser, so any song can be opened, changed, and published again, and every remix knows what it was made from.
+
+## How it works
+
+There is no server and no account.
+
+- **Songs are [Nostr](https://github.com/nostr-protocol/nips) events**, signed in your browser with a key made the first time you publish, and sent to several public relays. Likes, names, and removals are events too.
+- **The repository keeps a copy.** A [workflow](.github/workflows/site.yml) collects new songs into [data/songs.json](data/songs.json) a few times an hour. The page opens with that, then listens to the relays for anything newer. A song stays even if every relay drops it.
+- **Sound, covers, and videos** come from the studio, through one file made for other pages: [`v2/js/embed.js`](https://github.com/TheSeekerGame/seeker-audio/blob/main/v2/js/embed.js).
+- **Picks** are a list signed by the editors in [js/config.js](js/config.js). They cannot be bought.
+- **Supporter numbers** go to whoever [donated](https://c12hz.itch.io/donation) and pasted their download link. Nothing is locked behind them. The link is encrypted in the browser, so that only the workflow can read it, and checked with itch.io.
+
+### The song event
+
+Kind `30078`, one per song, replaced when it is renamed:
+
+| tag | |
+| --- | --- |
+| `d` | the song's own mark |
+| `t` | `playfield` |
+| `title`, `name` | the song, and who made it |
+| `song` | the song itself, as in a SEEKER AUDIO link (`?s=…`) |
+| `from` | what it was made from: `<d>-<first 8 of the key>`, as in the address of its page |
+| `published_at` | when it first appeared |
+| `license` | `CC-BY-4.0` |
+
+Any Nostr client can read and write these. What is not valid is ignored.
+
+## Run it
+
+```
+git clone https://github.com/TheSeekerGame/seeker-audio
+git clone https://github.com/TheSeekerGame/playfield
+cd playfield
+npm start
+```
+
+No build step and nothing to install; Node 22 or newer. `npm start` serves the page with a relay of its own, so nothing you try leaves your computer. `npm test` runs the tests.
+
+To run your own copy, change [js/config.js](js/config.js) and turn on GitHub Pages with "GitHub Actions" as the source.
+
+## License
+
+[AGPL-3.0](LICENSE): use it, change it, run your own, and keep your version open too. Songs belong to those who made them, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
