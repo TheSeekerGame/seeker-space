@@ -23,7 +23,7 @@
 			for (let i = 0; i < 10; i++) {
 				const canvas = document.createElement('canvas');
 				document.querySelector('div').append(canvas);
-				all.push(drawArt(canvas, artFor(`${new URLSearchParams(location.search).get('s') || 'radio'} ${i}`), { width: 472, height: 472, dpr: 1 }));
+				all.push(drawArt(canvas, artFor(`${new URLSearchParams(location.search).get('s') || 'wave'} ${i}`), { width: 472, height: 472, dpr: 1 }));
 			}
 			await Promise.all(all);
 			await document.fonts.load('600 84px "JetBrains Mono"');
