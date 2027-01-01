@@ -73,12 +73,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	relays.close();
 	const supporters = await readJson(`${DATA}supporters.json`, {});
 	const refused = await readJson(`${DATA}refused.json`, []);
-	const after = await settle({ claims, supporters, refused, secret, ask: (key) => askItch(key, { game: config.SUPPORT.game, apiKey }) });
+	const ask = (key) => askItch(key, { game: config.SUPPORT.game, apiKey });
+	const after = await settle({ claims, supporters, refused, secret, ask });
+	// Asked about a link that cannot be, itch says a plain no, if it takes our key at all.
+	after.trouble ||= await ask('a-link-that-cannot-be').then(() => null, (error) => error);
 	const text = (x) => `${JSON.stringify(x, null, '\t')}\n`;
 	if (text(after.supporters) !== text(supporters)) await writeFile(`${DATA}supporters.json`, text(after.supporters));
 	if (text(after.refused) !== text(refused)) await writeFile(`${DATA}refused.json`, text(after.refused));
 	console.log(`${claims.length} claims, ${Object.keys(after.supporters).length} supporters`);
 	// Said aloud, so that a wrong key for itch does not go unnoticed.
-	if (after.trouble) console.log(`::warning::${after.trouble.message}`);
+	console.log(after.trouble ? `::warning::${after.trouble.message}` : 'itch.io answers');
 	process.exit(0);
 }
