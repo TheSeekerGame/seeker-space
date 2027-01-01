@@ -2,8 +2,10 @@
 // what people say. At the side of the page, or over it where there is no room.
 
 import { h, toast, iconEl, modal } from '../studio.js';
-import { MESSAGE_LENGTH, NAME_LENGTH, HIDDEN, CHAT, hasLink } from '../songs.js';
+import { MESSAGE_LENGTH, HIDDEN, CHAT, hasLink } from '../songs.js';
 import { icon, button, link, person, face, known, cover, ago, many } from './parts.js';
+import { openAccount } from './person.js';
+import { openLogin } from './account.js';
 
 const SHOWN = 120;
 const SONGS_SHOWN = 60;
@@ -30,13 +32,14 @@ export class Stream {
 		this.lines = h('div', { class: 'lines', role: 'log' });
 		this.rows = new Map();
 		this.chip = h('div', { class: 'chip', hidden: true });
-		this.name = h('input', { class: 'own-name', type: 'text', maxlength: NAME_LENGTH, placeholder: 'your name', 'aria-label': 'your name', autocomplete: 'nickname' });
 		this.input = h('input', { type: 'text', maxlength: MESSAGE_LENGTH, placeholder: 'say something', 'aria-label': 'say something', autocomplete: 'off', enterkeyhint: 'send' });
 		this.add = h('button', { type: 'button', class: 'btn icon small', title: 'add the song that plays', 'aria-label': 'add the song that plays', onclick: () => this.attach(this.song ? null : page.current) }, icon('note'));
-		this.form = h('form', { onsubmit: (e) => (e.preventDefault(), this.send()) }, this.chip, this.name, h('div', { class: 'row' }, this.input, this.add, h('button', { class: 'btn icon small primary', 'aria-label': 'send' }, icon('send'))));
+		this.form = h('form', { onsubmit: (e) => (e.preventDefault(), this.send()) }, this.chip, h('div', { class: 'row' }, this.input, this.add, h('button', { class: 'btn icon small primary', 'aria-label': 'send' }, icon('send'))));
+		// Who talks has an account.
+		this.join = h('div', { class: 'join', hidden: true }, button('person', 'make an account to talk', () => openAccount(page, () => (page.update(), this.input.focus()))), button(null, 'log in', () => openLogin(page)));
 		this.closed = h('p', { class: 'muted', hidden: true }, 'the chat is closed for now');
 		this.pause = button(null, 'close the chat', () => page.net.list(HIDDEN, 'x', CHAT).catch(() => toast('no answer from the network — try again')), { class: 'btn small', hidden: true });
-		this.el = h('aside', { class: 'stream' }, h('header', {}, h('b', {}, 'live'), this.pause, h('button', { class: 'btn icon small', 'aria-label': 'close', onclick: () => this.toggle(false) }, iconEl('close'))), this.lines, this.form, this.closed);
+		this.el = h('aside', { class: 'stream' }, h('header', {}, h('b', {}, 'live'), this.pause, h('button', { class: 'btn icon small', 'aria-label': 'close', onclick: () => this.toggle(false) }, iconEl('close'))), this.lines, this.form, this.join, this.closed);
 		this.open = wide.matches && !this.saved.closed;
 		wide.addEventListener('change', () => this.toggle(wide.matches && !this.saved.closed, false));
 		this.show();
@@ -98,11 +101,13 @@ export class Stream {
 		}
 		this.rows = rows;
 		const shut = songs.listed(HIDDEN).has(CHAT);
-		this.form.hidden = shut;
+		const nobody = !me.name && !songs.ownName(me.pubkey);
+		this.form.hidden = shut || nobody;
+		// Somebody who just logged in is not asked before it is known who they are.
+		this.join.hidden = shut || !nobody || (!!me.pubkey && !net.settled);
 		this.closed.hidden = !shut;
 		this.pause.hidden = !net.isEditor;
 		this.pause.textContent = shut ? 'open the chat' : 'close the chat';
-		this.name.hidden = !!me.name;
 		this.add.hidden = !page.current && !this.song;
 		this.playing();
 	}
@@ -171,7 +176,6 @@ export class Stream {
 		if (hasLink(text)) return toast('only links to songs here');
 		if (Date.now() - (this.sent || 0) < 1500) return;
 		this.sent = Date.now();
-		if (!page.me.name && this.name.value.trim()) page.me.name = this.name.value;
 		this.input.value = '';
 		this.attach(null);
 		try {

@@ -28,17 +28,20 @@ export async function openPublish(page, { payload, from }) {
 	const song = { payload, title: comp.name };
 	const look = new Pick({ otherwise: (kit) => ownCover(kit, song), format: 'cover', name: 'cover' });
 	const title = h('input', { type: 'text', value: comp.name, maxlength: TITLE_LENGTH, 'aria-label': 'title', placeholder: 'title', required: true });
-	const name = h('input', { type: 'text', value: songs.ownName(me.pubkey) || me.name, maxlength: NAME_LENGTH, 'aria-label': 'your name', placeholder: 'your name', autocomplete: 'nickname' });
+	// Who has an account publishes as who they are; for anyone else this makes one.
+	const known = songs.ownName(me.pubkey) || me.name;
+	const name = h('input', { type: 'text', value: known, maxlength: NAME_LENGTH, 'aria-label': 'your name', placeholder: 'your name', autocomplete: 'nickname' });
 	const go = h('button', { class: 'btn primary', type: 'submit' }, 'publish');
 	const publish = async () => {
 		const clear = clean(title.value, TITLE_LENGTH);
 		if (!clear) return title.focus();
+		if (!clean(name.value, NAME_LENGTH)) return name.focus();
 		go.disabled = true;
 		go.textContent = 'publishing…';
 		try {
 			me.name = name.value;
 			const profile = songs.profiles.get(me.pubkey);
-			if (profile && me.name && profile.name !== me.name) await net.introduce({ name: me.name });
+			if (profile?.name !== me.name) await net.introduce({ name: me.name });
 			const done = await net.publish({ payload, title: clear, name: me.name, art: look.code, from: parent && { key: parent.key, pubkey: parent.pubkey } });
 			if (!done) throw new Error('not read back');
 			box.close();
@@ -56,7 +59,7 @@ export async function openPublish(page, { payload, from }) {
 		[
 			h('form', { class: 'publish', onsubmit: (e) => (e.preventDefault(), publish()) },
 				h('div', { class: 'look' }, h('button', { type: 'button', class: 'face', 'aria-label': 'play', onclick: () => (page.player.playing ? page.player.stop() : compOf(song).then((c) => page.player.play(c))) }, look.place), look.controls),
-				h('div', { class: 'fields' }, title, name, nameNote(page, name), parent ? h('p', { class: 'muted' }, 'from ', h('b', {}, parent.title), ' by ', songs.nameOf(parent.pubkey, parent)) : null, go),
+				h('div', { class: 'fields' }, title, ...(known ? [h('p', { class: 'muted' }, 'by ', h('b', {}, songs.nameOf(me.pubkey) === 'someone' ? known : songs.nameOf(me.pubkey)))] : [name, nameNote(page, name), h('p', { class: 'small hint' }, 'The name of your account. You can change it any time.')]), parent ? h('p', { class: 'muted' }, 'from ', h('b', {}, parent.title), ' by ', songs.nameOf(parent.pubkey, parent)) : null, go),
 			),
 			h('p', { class: 'small' }, 'Anyone may play it, share it, and make their own version, naming you (', h('a', { href: 'https://creativecommons.org/licenses/by/4.0/', target: '_blank', rel: 'noopener' }, 'CC BY'), '). ', h('button', { class: 'out', type: 'button', onclick: openRules }, 'rules')),
 			h('p', { class: 'small' }, h('a', { class: 'out', href: STUDIO }, 'back to the studio')),

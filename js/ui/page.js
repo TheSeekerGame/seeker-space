@@ -124,7 +124,7 @@ export class Page {
 			this.you.replaceChildren(pubkey ? face(this, pubkey, 32) : icon('person'), this.dot);
 		}
 		// Named on another device: known here as well.
-		const named = pubkey && this.songs.profiles.get(pubkey)?.name;
+		const named = pubkey && (this.songs.profiles.get(pubkey)?.name || (!this.me.name && this.songs.ownName(pubkey)));
 		if (named && named !== this.me.name) this.me.name = named;
 		this.you.classList.toggle('urgent', !!pubkey && !this.me.safe && (this.songs.by(pubkey).length > 0 || this.songs.profiles.has(pubkey)));
 		const reported = this.net.isEditor ? this.songs.reported(this.me.looked).length : 0;

@@ -1109,6 +1109,19 @@ p a {
 	display: grid;
 }
 
+.join {
+	display: flex;
+	gap: 8px;
+	padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+	border-top: 1px solid var(--line);
+}
+
+.join .btn:first-child {
+	flex: 1;
+	border-color: var(--line-3);
+	color: var(--text);
+}
+
 .stream form {
 	display: grid;
 	gap: 8px;
@@ -1302,6 +1315,10 @@ p a {
 .modal p.taken {
 	margin: -4px 0 0 13px;
 	color: #d98a7e;
+}
+
+.modal p.hint {
+	margin: -4px 0 0 13px;
 }
 
 .modal input:focus {

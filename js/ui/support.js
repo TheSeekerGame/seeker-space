@@ -4,7 +4,7 @@ import { h, modal, toast } from '../studio.js';
 import { SUPPORT } from '../config.js';
 import { downloadKey } from '../claim.js';
 import { button, icon, link, face, eyeMark, known, fill } from './parts.js';
-import { card } from './person.js';
+import { card, openAccount } from './person.js';
 
 const ON_ITS_WAY = 'Sent. It is confirmed in about 10 minutes.';
 
@@ -18,6 +18,8 @@ export function openSupport(page) {
 	const claim = async () => {
 		const key = downloadKey(input.value, SUPPORT.page);
 		if (!key) return (note.textContent = `This is not the link from itch.io. It begins with ${SUPPORT.page}/download/`);
+		// The name is theirs from then on, so there has to be one.
+		if (!me.name && !songs.ownName(me.pubkey)) return openAccount(page, claim);
 		go.disabled = true;
 		try {
 			await net.claim(key);

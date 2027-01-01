@@ -4,6 +4,7 @@
 import { h, modal, toast } from '../studio.js';
 import { HOME, BEFORE, MOVED } from '../config.js';
 import { button } from './parts.js';
+import { openAccount } from './person.js';
 
 // In groups, to be written down without getting lost.
 const grouped = (key) => key.match(/.{1,4}/g).join(' ');
@@ -113,18 +114,12 @@ export class StartView {
 		this.el = h('div', { class: 'start' },
 			h('h1', {}, 'your account'),
 			h('p', {}, 'No email, no password. Your account is a key that only you have.'),
-			h('div', { class: 'doors' }, button(null, 'new account', () => this.begin(), { class: 'btn primary' }), button(null, 'log in', () => openLogin(page))),
+			h('div', { class: 'doors' }, button(null, 'new account', () => openAccount(page, () => page.arrive()), { class: 'btn primary' }), button(null, 'log in', () => openLogin(page))),
 		);
 	}
 
-	begin() {
-		this.page.me.begin();
-		this.page.arrive();
-		this.page.view.edit();
-	}
-
-	// A like or a song makes an account as well.
+	// What was made elsewhere on the page is shown here.
 	update() {
-		if (this.page.me.pubkey) this.page.arrive();
+		if (this.page.me.pubkey && !document.querySelector('.scrim')) this.page.arrive();
 	}
 }

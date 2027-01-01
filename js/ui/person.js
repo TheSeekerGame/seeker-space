@@ -2,7 +2,7 @@
 // you, also what others made of yours, and what there is to do with your account.
 
 import { h, modal, toast } from '../studio.js';
-import { NAME_LENGTH, ABOUT_LENGTH, cleanLink, HIDDEN } from '../songs.js';
+import { NAME_LENGTH, ABOUT_LENGTH, clean, cleanLink, HIDDEN } from '../songs.js';
 import { button, link, person, face, banner, eyeMark, known, ago, many, fill, nameNote } from './parts.js';
 import { Pick } from './pick.js';
 import { openSupport } from './support.js';
@@ -17,6 +17,15 @@ const NO_ANSWER = 'no answer from the network — try again';
 // being changed looks like, and what one would look like for a supporter.
 export function card(page, pubkey, { profile = page.net.profile(pubkey), gave = !!page.net.supporters[pubkey], name = page.songs.nameOf(pubkey), size = 128 } = {}, ...rest) {
 	return h('div', { class: `card ${gave ? 'ringed' : ''}` }, h('div', { class: 'sky' }, banner(page, pubkey, profile)), h('div', { class: 'who' }, face(page, pubkey, size, profile, gave), h('div', { class: 'said' }, h('h1', {}, name, eyeMark(page, pubkey, gave)), ...rest)));
+}
+
+// Makes an account: a key, and a name and pictures to go with it. Without a name there is none,
+// and nothing of it stays. `then` is for what it was needed for.
+export function openAccount(page, then = () => {}) {
+	const { me } = page;
+	const nobody = !me.pubkey;
+	me.begin();
+	new PersonView(page, 'me').edit({ then, otherwise: () => nobody && (me.leave(), page.view.own ? page.arrive() : page.update()) });
 }
 
 const shortLink = (href) => href.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -101,7 +110,7 @@ export class PersonView {
 		openLink({ title: name, url, text: this.own ? `my songs, made with @TheSeekerGame\n${url}` : `${name}\n${url}` });
 	}
 
-	edit() {
+	edit({ then = () => {}, otherwise = () => {} } = {}) {
 		const { page } = this;
 		const { net, me, songs } = page;
 		const now = net.profile(this.pubkey);
@@ -110,25 +119,30 @@ export class PersonView {
 		const href = h('input', { type: 'text', inputmode: 'url', value: now.link && shortLink(now.link), maxlength: 200, placeholder: 'a link, like x.com/you', 'aria-label': 'a link' });
 		const preview = h('div', {});
 		let [pic, sky] = [];
+		let saved = false;
 		const show = () => pic && sky && preview.replaceChildren(card(page, this.pubkey, { profile: { face: pic.code, banner: sky.code }, name: name.value.trim() || 'your name', size: 84 }));
 		pic = new Pick({ code: now.face, otherwise: (kit) => kit.artFor(this.pubkey, { format: 'face' }), format: 'face', name: 'picture', show: () => null, onchange: show });
 		sky = new Pick({ code: now.banner, otherwise: (kit) => kit.artFor(this.pubkey, { format: 'banner' }), format: 'banner', name: 'background', show: () => null, onchange: show });
 		name.addEventListener('input', () => (preview.querySelector('h1').firstChild.textContent = name.value.trim() || 'your name'));
 		const save = h('button', { class: 'btn primary', type: 'submit' }, 'save');
 		const done = async () => {
+			if (!clean(name.value, NAME_LENGTH)) return name.focus();
 			const clear = cleanLink(href.value);
 			if (href.value.trim() && !clear) return toast('that link does not look right'), href.focus();
 			save.disabled = true;
 			try {
 				await net.introduce({ name: name.value, about: about.value, link: clear, face: pic.code, banner: sky.code });
+				saved = true;
 				box.close();
+				then();
 			} catch {
 				toast(NO_ANSWER);
 				save.disabled = false;
 			}
 		};
 		show();
-		const box = modal([h('form', { class: 'editing', onsubmit: (e) => (e.preventDefault(), done()) }, preview, h('div', { class: 'two' }, pic.controls, sky.controls), name, nameNote(page, name), about, href, h('div', { class: 'actions' }, save))]);
+		const box = modal([h('form', { class: 'editing', onsubmit: (e) => (e.preventDefault(), done()) }, preview, h('div', { class: 'two' }, pic.controls, sky.controls), name, nameNote(page, name), about, href, h('div', { class: 'actions' }, save))], { onClose: () => saved || otherwise() });
 		box.box.classList.add('wide');
+		if (!name.value) name.focus();
 	}
 }
