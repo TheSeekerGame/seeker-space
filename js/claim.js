@@ -5,7 +5,7 @@
 
 const enc = new TextEncoder();
 const CURVE = { name: 'ECDH', namedCurve: 'P-256' };
-export const CLAIM_MARK = 'playfield-claim';
+export const CLAIM_MARK = 'seeker-radio-claim';
 
 const to64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const from64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));

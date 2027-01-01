@@ -36,7 +36,7 @@ export class Page {
 		root.replaceChildren(
 			h('header', { class: 'top' }, link(this, {}, { class: 'brand' }, TITLE), h('button', { class: 'btn support', onclick: () => openSupport(this), 'aria-label': 'support' }, icon('heart'), h('span', {}, 'support')), h('a', { class: 'btn primary', href: STUDIO }, '✦ make', h('span', {}, ' a song')), this.stream.door, you),
 			this.main,
-			h('nav', { class: 'foot' }, link(this, { supporters: true }, {}, 'supporters'), h('a', { href: STUDIO }, 'seeker audio'), h('a', { href: 'https://github.com/TheSeekerGame/playfield', rel: 'noopener' }, 'open source'), h('a', { href: 'https://x.com/TheSeekerGame', rel: 'noopener' }, 'the seeker')),
+			h('nav', { class: 'foot' }, link(this, { supporters: true }, {}, 'supporters'), h('a', { href: STUDIO }, 'seeker audio'), h('a', { href: '../seeker-art/' }, 'seeker art'), h('a', { href: 'https://github.com/TheSeekerGame/seeker-radio', rel: 'noopener' }, 'open source'), h('a', { href: 'https://x.com/TheSeekerGame', rel: 'noopener' }, 'the seeker')),
 			this.bar,
 		);
 		root.after(this.stream.el);

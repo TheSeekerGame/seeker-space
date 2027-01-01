@@ -1,4 +1,4 @@
-// Everything about this copy of Playfield that another one would change.
+// Everything about this copy of SEEKER RADIO that another one would change.
 
 const host = globalThis.location?.hostname || '';
 const query = new URLSearchParams(globalThis.location?.search || '');
@@ -8,7 +8,7 @@ export const LOCAL = host === 'localhost' || host === '127.0.0.1';
 export const RELAYS = (LOCAL && query.get('relays')?.split(',')) || ['wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom', 'wss://relay.nostr.net', 'wss://purplerelay.com'];
 
 // What marks a song as one of these. While working on the page, songs go somewhere else.
-export const TOPIC = (LOCAL && query.get('topic')) || (LOCAL ? 'playfield-test' : 'playfield');
+export const TOPIC = (LOCAL && query.get('topic')) || (LOCAL ? 'seeker-radio-test' : 'seeker-radio');
 
 // The studio, where songs are made.
 export const STUDIO = '../seeker-audio/v2/';

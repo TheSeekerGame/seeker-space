@@ -7,8 +7,10 @@ import { encodeKey, decodeKey } from './nostr/bech32.js';
 import { signEvent, idOf } from './nostr/event.js';
 import { clean, NAME_LENGTH } from './songs.js';
 
-const PLACE = 'playfield.me';
-const OWN = 'playfield.own';
+const PLACE = 'seeker-radio.me';
+// Where it was while this was called Playfield.
+const BEFORE = 'playfield.me';
+const OWN = 'seeker-radio.own';
 const OWN_KEPT = 300;
 
 function read(place, otherwise) {
@@ -30,7 +32,7 @@ function write(place, value) {
 
 export class Me {
 	constructor() {
-		this.saved = read(PLACE, {});
+		this.saved = read(PLACE, null) || read(BEFORE, {});
 		if (this.saved.secret && !isSecret(this.saved.secret)) this.saved = {};
 		this.pubkey = this.saved.secret ? publicKey(this.saved.secret) : this.saved.extension || null;
 	}

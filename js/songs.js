@@ -9,9 +9,9 @@ export const TITLE_LENGTH = 60;
 export const NAME_LENGTH = 30;
 export const ABOUT_LENGTH = 160;
 export const MESSAGE_LENGTH = 280;
-export const PICKS = 'playfield-picks';
-export const HIDDEN = 'playfield-hidden';
-export const PROFILE = 'playfield-profile';
+export const PICKS = 'seeker-radio-picks';
+export const HIDDEN = 'seeker-radio-hidden';
+export const PROFILE = 'seeker-radio-profile';
 // On the list of what is hidden, this stands for the chat.
 export const CHAT = 'chat';
 
